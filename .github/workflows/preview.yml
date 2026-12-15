@@ -1,0 +1,10 @@
+name: Controller and media checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/check.sh
