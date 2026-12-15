@@ -1,0 +1,17 @@
+/build/
+/dist/
+*.pkg
+*.elf
+*.log
+*.session
+*.part
+**/archive-session.txt
+**/local-packages*.json
+**/downloads.txt
+**/profile-*/
+.env*
+__pycache__/
+.DS_Store
+source.json
+catalog-*.cache
+catalog-*.tmp

@@ -1,0 +1,134 @@
+<div align="center">
+  <img src="assets/icon-overdrive.png" width="94" alt="Overdrive Store icon">
+  <h1>Overdrive Store for PS4</h1>
+  <p>Explore a game library, watch trailers and manage downloads from your controller.</p>
+  <p><strong>v0.9.17 Alpha</strong> &nbsp; · &nbsp; PS4 homebrew &nbsp; · &nbsp; GPL-3.0-or-later</p>
+  <p><a href="https://github.com/shun1582/Overdrive-Store-PS4/releases/tag/v0.9.17-alpha">Download the alpha</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#controller-guide">Controls</a> &nbsp; · &nbsp; <a href="#build">Build from source</a></p>
+</div>
+
+![Discover with a featured game, five covers, and floating controller hints](docs/discover.png)
+
+> [!IMPORTANT]
+> This is an independent homebrew alpha for compatible PS4 systems. The release has passed desktop checks and package validation. Testing on a physical PS4 is still pending. Back up existing app data before updating.
+
+## What's inside
+
+- **Discover** rotates featured games every six seconds. Press Down for curated shelves or R3 to save a favorite.
+- **Browse** switches between a cover grid and a list. Filter by genre, region or availability and search by title or CUSA ID.
+- **Game pages** bring together descriptions, screenshot galleries and playable trailers where available.
+- **Downloads** keeps up to eight entries. Choose in-app transfers or send compatible jobs to PS4 Notifications.
+
+| Downloads | Settings |
+| --- | --- |
+| ![Download progress and a selected game's cover](docs/queue.png) | ![Download mode and contextual help](docs/settings.png) |
+
+These 720p screenshots come from the desktop renderer with sample data. Artwork, storage information and media availability vary by source and console.
+
+## Install
+
+1. Download the **public PKG** from the [alpha release](https://github.com/shun1582/Overdrive-Store-PS4/releases/tag/v0.9.17-alpha). The source ZIP is for developers.
+2. Verify the file against the SHA-256 checksum in the release. On macOS, run `shasum -a 256 Overdrive-Store-0.9.17-public.pkg` in the download folder.
+3. Install the PKG using your homebrew environment’s package installer and launch **Overdrive Store**.
+4. Follow the guided tour, or press Circle to skip. Replay it from **Settings → Feature tour**.
+5. Use **L2** to open the navigation bar, the left stick or D-pad to move, and Cross to open a section.
+
+You can browse without an account. The public build includes catalog information and external media references. It contains no game packages, download sources or account sessions. Only add sources you trust and have permission to use.
+
+## Alpha limitations
+
+Console permissions can limit the installed library, storage readings and installer handoff. If a transfer finishes but installation fails, check the saved path in Downloads before retrying. Online artwork and trailers can change or become unavailable. Background transfers cannot use an in-app Archive.org session.
+
+To report a problem, include the app version, firmware, steps to reproduce and the error code. [Keep private information out of reports](SECURITY.md).
+
+## Add a catalog on PS4
+
+After the first guided tour, or anytime under **Settings → Sources**, select one of these actions.
+
+- **Add catalog URL** opens the PS4 keyboard. Enter an Archive.org item or collection URL, or a direct HTTPS link to a catalog JSON file. Up to three web catalogs can be saved.
+- **Import from PS4** checks `/data/overdrive-ps4/source.json`. Start the console file server, transfer the file from your computer on a private network, then stop the server. Choose **Import source.json** on the console. Importing again replaces the local catalog after validation.
+
+Archive.org accepts HTTPS links in the forms `archive.org/download/ID/`, `archive.org/details/ID` and `archive.org/metadata/ID`. Use the item address without a filename. Overdrive reads public file listings and matches top-level PKGs against the built-in library using a CUSA code or an unambiguous title and exact byte size. US, EU and JP tags narrow the matches. Ambiguous variants within one item are skipped. Matches use the catalog version. Availability in a listing does not guarantee access to a file.
+
+An item can contain many files. For a collection of separate items, the app checks up to 24 direct software members in identifier order. For larger collections add individual item links. Each response must fit in 1 MiB and 65,536 JSON tokens. Nested collections are skipped.
+
+Select any saved entry to refresh, disable, enable, edit or remove it. Refresh reads the URL or the file again. Sources are cached on the console across launches. For duplicate IDs the first enabled match wins, with the local file first. A failed update keeps the previous cache. Wait for active transfers to finish. If a change affects a queued package, finish it or clear that entry first. Removing a source leaves the original file in place.
+
+Use **Browse → Triangle → Availability → Downloadable** to find matching titles. Overdrive matches existing CUSA IDs. New IDs outside the built-in library require a catalog update. The format is a plain JSON object with the following structure.
+
+```json
+{
+  "CUSA09267": {
+    "url": "https://example.invalid/sample.pkg",
+    "size": 1234567,
+    "version": "01.00"
+  }
+}
+```
+
+The example uses a nonfunctional URL. Use only trusted and authorized sources. Maximum file size is 1 MiB. Use ASCII URLs with percent encoding and the default HTTPS port. Catalog addresses can contain up to 255 characters, package URLs up to 511. Supply the exact size in bytes as an integer. Version is optional and accepts digits and periods. Do not add other fields, cookies, credentials or private tokens. Cache files are local, unencrypted and shared across PS4 profiles. Validation checks structure, not server availability.
+
+The catalog is separate from your Archive.org login. Use **Settings → Archive.org → Sign in** and choose **Email and password** or **Manual session file**. The login is available only for eligible Archive.org in-app downloads. Public catalog URL requests use no account cookies.
+
+![Source manager with sample data](docs/sources.png)
+
+## Controller guide
+
+| Screen | Controls |
+| --- | --- |
+| Main pages | L2 opens the section menu. Use the directional pad or left stick, then Cross to open. Circle goes back. |
+| Discover | Left and Right cycle featured games. Down opens collections. L1 and R1 page through a collection. |
+| Browse | Square opens Search. Triangle opens Filters. R2 switches between grid and list. R3 toggles a favorite. |
+| Search | R2 opens the system keyboard when available. Circle returns to the results. |
+| Game details | Up and Down scroll. L1 and R1 page through text. Left and Right select images. Square enlarges. L2 switches to information. |
+| Trailers | R2 on details opens media. Cross pauses or resumes. Left and Right seek ten seconds. Triangle restarts, Square mutes and Circle closes. |
+| Downloads | Triangle pauses or resumes an in-app transfer. Square cancels or clears the selected entry. |
+| Installed | L3 refreshes the console scan. Available information depends on the console environment. |
+
+A failed screenshot is retried at alternate sizes. The gallery then skips that source and fills the gap from the same title. If no images remain, game information takes its place. Reopening the page retries the gallery. Local JPEGs and MP4s can be placed in `/data/overdrive-ps4/media/` using the title ID and a zero-based index, for example `CUSA07410-0.jpg`. Each title supports ten screenshots and three video slots.
+
+## Download modes
+
+**In-app** keeps the app in charge of transfers and can use an Archive.org session. Keep Overdrive open. When a package is ready, check Downloads for the filename in `/data/pkg`. Use GoldHEN or another HEN's Debug Settings → Package Installer if available. Menu names and readable folders vary. A size and header check cannot establish package authenticity.
+
+**PS4 background** hands the job to the system. Follow progress through PS4 Notifications. The system does not use your Overdrive login.
+
+[Account setup and session precautions](Archive-session-guide.md) · [Reporting a problem](SECURITY.md)
+
+## Build
+
+For a desktop preview, install Python 3 and Clang with C++17 support. Run from the project root.
+
+```sh
+python3 tools/build.py preview
+sh tools/check.sh
+```
+
+The preview writes PPM images under `dist/`. The test script uses AddressSanitizer and UndefinedBehaviorSanitizer. The generated catalog and font headers are included.
+
+For PS4, install OpenOrbis 0.5.4 and Zig 0.13 separately. Set both paths for your machine.
+
+```sh
+export OO_PS4_TOOLCHAIN=/path/to/openorbis
+export ZIG=/path/to/zig
+python3 tools/build.py ps4
+```
+
+The output is in `dist/`. Title ID is `ODPS40001`. Application version is `00.42`. Builds with this ID share app data. Back up your data before changing builds. A build without the previous sources may omit earlier queue entries.
+
+### Optional build-time configuration for developers
+
+To enable a download for an existing catalog ID, create a private JSON file outside the repository. The size must be the exact byte length. The example below is intentionally nonfunctional.
+
+```json
+{"CUSA09267": {"url": "https://example.invalid/sample.pkg", "size": 1234567}}
+```
+
+```sh
+python3 tools/build.py ps4 --sources /path/to/local-packages.json
+```
+
+The build embeds these URLs in the executable. Keep the output private, avoid credentials in URLs and use a fresh checkout without `--sources` for a public build. The tracked catalog stays unchanged. For normal use, add sources directly in Settings instead.
+
+## Credits and limitations
+
+The source is distributed under [GPL-3.0-or-later](LICENSE). Third-party terms and credits are in [NOTICE.md](NOTICE.md). Network media and native services depend on connectivity and firmware. See the [release notes](RELEASE.md) for the hardware test checklist.
