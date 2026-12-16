@@ -5,16 +5,16 @@ struct Lesson {const char *title,*hint,*key;unsigned button;};
 static constexpr Lesson lessons[]={
  {"Discover","Browse featured games with Left and Right. Move down to see collections.","Down",DOWN},
  {"Collections","L1 and R1 turn pages. Open a game to explore its media.","X  Details",CROSS},
- {"Game details","Use R3 to save a favorite, Square for screenshots and R2 for trailers.","X  Next",CROSS},
- {"Navigation","Open the top menu from any main section.","L2  Menu",L2},
+ {"Game details","Press OPTIONS for favorites, screenshots and trailers.","X  Next",CROSS},
+ {"Navigation","Move up from the first row to reach the menu.","Up  Menu",UP},
  {"Change sections","Move right from Discover to highlight Browse.","Right",RIGHT},
  {"Browse","Select the highlighted section to see the full library.","X  Open",CROSS},
- {"Search","R2 switches grid and list. Try opening Search with Square.","[]  Search",SQUARE},
- {"Find a title","Type a name or title ID. R2 opens the PS4 keyboard. Circle returns to Browse.","X  Next",CROSS},
- {"Filters","Use Triangle in Browse to narrow the library by genre and region.","/\\  Filters",TRIANGLE},
+ {"Search","Choose Search in the top menu or press Square.","[]  Search",SQUARE},
+ {"Find a title","Type a title or ID. Move left from the first column to browse matches.","X  Next",CROSS},
+ {"Filters","Choose Filters in OPTIONS or press Triangle in Browse.","/\\  Filters",TRIANGLE},
  {"Sort and filter","Use Left and Right to change a value. Circle returns to the results.","X  Next",CROSS},
- {"Downloads","Triangle pauses a transfer. Square cancels it or clears a finished entry.","X  Next",CROSS},
- {"Installed","L3 checks the console again. Some systems only show saved history.","X  Next",CROSS},
+ {"Downloads","Use OPTIONS to pause, resume or clear a download.","X  Next",CROSS},
+ {"Installed","Choose Refresh in OPTIONS. Some systems only show saved history.","X  Next",CROSS},
  {"Settings","Choose a download mode, sign in or replay this tour here.","X  Finish",CROSS}
 };
 static constexpr int lastStep=3+sizeof(lessons)/sizeof(*lessons);

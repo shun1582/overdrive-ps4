@@ -70,7 +70,7 @@ static bool keyboard(App& app){
     if(n)app.sources.request=SRC_URL;
    }else{
    int n=0;for(;n<48 && value[n];++n)app.query[n]=value[n]<128?(char)value[n]:'?';
-   app.query[n]=0;rebuildResults(app);app.search=false;}
+   app.query[n]=0;rebuildResults(app);app.inResults=app.count>0;}
   }
   dialog.term();open=false;
  }
@@ -79,7 +79,7 @@ static bool keyboard(App& app){
 static int runApp() {
     mkdir("/data/overdrive-ps4", 0777);
     logfile = fopen("/data/overdrive-ps4/prototype.log", "w");
-    log("Overdrive PS4 catalog 0.9.17 starting");
+    log("Overdrive PS4 catalog 0.9.18 starting");
     int video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, nullptr);
     log("sceVideoOutOpen: %d", video);
     if (video < 0) return 1;

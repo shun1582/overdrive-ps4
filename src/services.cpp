@@ -118,7 +118,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.17 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.18 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -786,7 +786,7 @@ void servicesTick(App& a){
   finishedThumb=finishedShot=-1;
  }
  if(a.rescan){a.rescan=false;rescanRequested=true;scanDone=false;}
- bool visible=!a.settings && !a.queue && !a.filters && !a.search && !a.confirm;
+ bool visible=!a.settings && !a.queue && !a.filters && !a.confirm;
  bool home=visible && a.discover && !a.details;
  bool detail=visible && a.details && current>=0;
  wantedBanner=((home && a.shelf<0) || (detail && !a.fullscreen))?current:-1;
@@ -825,7 +825,7 @@ void servicesTick(App& a){
  wantedCover=-1;
  if(a.queue || detail)wantedCover=detail && (a.fullscreen || readyBanner==current)?-1:current;
  else if(visible && a.count && previewTicks>=3){
-  if(a.grid || home){
+  if(a.grid || home || a.search){
    int start=a.selected/6*6,slots=home?12:6;
    // Prioritize the five visible feature covers over the shelf below.
    for(int step=0;step<slots;++step){

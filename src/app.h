@@ -16,6 +16,8 @@ struct Tour {
 };
 #include "source_ui.h"
 struct App {
+ bool inResults=false,returnToSearch=false,actionsOpen=false;
+ int actionRow=0, menuJob=-1, menuState=-1;
  SourceUI sources;
  int browser=0,method=0;
  float hover=0;

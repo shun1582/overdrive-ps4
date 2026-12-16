@@ -18,7 +18,7 @@ static void tests(){
  beginTour(demo,false);
  for(int i=0;i<110;++i){demo.frameUs=100000;update(demo,0);}
  assert(demo.tour.step==4);
- for(unsigned key:{DOWN,CROSS,CROSS,L2,RIGHT,CROSS,SQUARE,CROSS,TRIANGLE,CROSS,CROSS,CROSS,CROSS})press(demo,key);
+ for(unsigned key:{DOWN,CROSS,CROSS,UP,RIGHT,CROSS,SQUARE,CROSS,TRIANGLE,CROSS,CROSS,CROSS,CROSS})press(demo,key);
  assert(!demo.tour.step && demo.tour.save && demo.discover && demo.action==NO_ACTION);
  assert(demo.sources.page==1 && demo.sources.first);press(demo,CIRCLE);
  press(demo,L2);demo.nav=4;press(demo,CROSS);demo.settingsRow=4;press(demo,DOWN);press(demo,CROSS);
@@ -58,7 +58,7 @@ static void tests(){
  assert(slow>62 && slow-probe.focusRow<1 && probe.focusRow-slow<1);
  f=tmpfile();assert(f);fputs("OD1 10 1\nCUSA09386\n",f);rewind(f);
  assert(!readLibrary(f,ids,space) && space==30000000000LL);fclose(f);
- press(a,UP);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
+ press(a,UP);assert(a.sidebar);press(a,CIRCLE);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
  press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);press(a,CIRCLE);assert(!a.details);
  strcpy(a.query,"cUsA09267");rebuildResults(a);assert(a.count==1);assert(strcmp(gameAt(selectedGame(a)).id,"CUSA09267")==0);
  bool source=*gameAt(selectedGame(a)).url;
@@ -204,7 +204,12 @@ static void tests(){
  press(a,R1);assert(a.card==6);press(a,L1);assert(a.card==0);
  for(int n=0;n<25;++n){press(a,DOWN);assert(selectedGame(a)>=0 && selectedGame(a)<catalogCount());}
  press(a,CIRCLE);assert(a.shelf==-1);
- press(a,OPTIONS);assert(a.exitRequested);
+ press(a,UP);assert(a.sidebar);press(a,RIGHT);press(a,DOWN);assert(!a.discover);
+ press(a,SQUARE);a.key=0;press(a,CROSS);assert(a.count);press(a,LEFT);assert(a.inResults);
+ press(a,CROSS);assert(a.details);press(a,CIRCLE);assert(a.search && a.inResults);
+ press(a,RIGHT);assert(!a.inResults);press(a,TRIANGLE);press(a,CIRCLE);
+ press(a,OPTIONS);assert(a.actionsOpen);press(a,CIRCLE);assert(!a.actionsOpen);
+ press(a,OPTIONS);for(int i=0;i<8;++i)press(a,DOWN);press(a,CROSS);assert(a.exitRequested);
  unsigned char h[0x70]={0x7f,'C','N','T'};memcpy(h+0x47,"CUSA09267",9);
  assert(validPackageHeader(h,sizeof(h),"CUSA09267"));assert(!validPackageHeader(h,4,"CUSA09267"));
  assert(!validPackageHeader(h,sizeof(h),"CUSA00000"));h[0]='<';assert(!validPackageHeader(h,sizeof(h),"CUSA09267"));
@@ -250,6 +255,7 @@ int main(int argc,char** argv){
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
   for(int i=0;i<6;++i){int id=discoveryTile(a,i);a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}
  }
+ if(strcmp(page,"actions")==0)press(a,OPTIONS);
  if(strcmp(page,"grid")==0)a.grid=true;
  if(strcmp(page,"sidebar")==0){a.sidebar=true;a.nav=1;}
  if(strcmp(page,"diagnostics")==0)a.diagnostics=true;
