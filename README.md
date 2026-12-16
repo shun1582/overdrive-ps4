@@ -3,7 +3,7 @@
   <h1>Overdrive Store for PS4</h1>
   <p>Explore a game library, watch trailers and manage downloads from your controller.</p>
   <p><strong>v0.9.17 Alpha</strong> &nbsp; · &nbsp; PS4 homebrew &nbsp; · &nbsp; GPL-3.0-or-later</p>
-  <p><a href="https://github.com/shun1582/Overdrive-Store-PS4/releases/tag/v0.9.17-alpha">Download the alpha</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#controller-guide">Controls</a> &nbsp; · &nbsp; <a href="#build">Build from source</a></p>
+  <p><a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.17-alpha">Download the alpha</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#controller-guide">Controls</a> &nbsp; · &nbsp; <a href="#build">Build from source</a></p>
 </div>
 
 ![Discover with a featured game, five covers, and floating controller hints](docs/discover.png)
@@ -26,11 +26,11 @@ These 720p screenshots come from the desktop renderer with sample data. Artwork,
 
 ## Install
 
-1. Download the **public PKG** from the [alpha release](https://github.com/shun1582/Overdrive-Store-PS4/releases/tag/v0.9.17-alpha). The source ZIP is for developers.
+1. Download the **public PKG** from the [alpha release](https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.17-alpha). The source ZIP is for developers.
 2. Verify the file against the SHA-256 checksum in the release. On macOS, run `shasum -a 256 Overdrive-Store-0.9.17-public.pkg` in the download folder.
 3. Install the PKG using your homebrew environment’s package installer and launch **Overdrive Store**.
 4. Follow the guided tour, or press Circle to skip. Replay it from **Settings → Feature tour**.
-5. Use **L2** to open the navigation bar, the left stick or D-pad to move, and Cross to open a section.
+5. Press **Up** from the first row to open the navigation bar, the left stick or D-pad to move, and Cross to open a section.
 
 You can browse without an account. The public build includes catalog information and external media references. It contains no game packages, download sources or account sessions. Only add sources you trust and have permission to use.
 
@@ -75,10 +75,10 @@ The catalog is separate from your Archive.org login. Use **Settings → Archive.
 
 | Screen | Controls |
 | --- | --- |
-| Main pages | L2 opens the section menu. Use the directional pad or left stick, then Cross to open. Circle goes back. |
+| Main pages | Move up to the top bar. Left and Right choose a section. Cross or Down opens it. Circle goes back. OPTIONS opens actions, including Exit. |
 | Discover | Left and Right cycle featured games. Down opens collections. L1 and R1 page through a collection. |
 | Browse | Square opens Search. Triangle opens Filters. R2 switches between grid and list. R3 toggles a favorite. |
-| Search | R2 opens the system keyboard when available. Circle returns to the results. |
+| Search | Type to see live results. Move left from the first column to browse matches, then right to edit. Cross opens a result. R2 opens the system keyboard. Circle finishes. |
 | Game details | Up and Down scroll. L1 and R1 page through text. Left and Right select images. Square enlarges. L2 switches to information. |
 | Trailers | R2 on details opens media. Cross pauses or resumes. Left and Right seek ten seconds. Triangle restarts, Square mutes and Circle closes. |
 | Downloads | Triangle pauses or resumes an in-app transfer. Square cancels or clears the selected entry. |
@@ -113,7 +113,7 @@ export ZIG=/path/to/zig
 python3 tools/build.py ps4
 ```
 
-The output is in `dist/`. Title ID is `ODPS40001`. Application version is `00.42`. Builds with this ID share app data. Back up your data before changing builds. A build without the previous sources may omit earlier queue entries.
+The output is in `dist/`. Title ID is `ODPS40001`. The development build is v0.9.18 (console version `00.43`). Builds with this ID share app data. Back up your data before changing builds. A build without the previous sources may omit earlier queue entries.
 
 ### Optional build-time configuration for developers
 

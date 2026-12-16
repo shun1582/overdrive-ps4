@@ -21,4 +21,4 @@ This release ships without game packages, private catalogs or sign-in sessions. 
 
 Desktop checks and PKG validation passed. Physical PS4 testing is pending. Installer handoff, storage reporting, the installed library, account persistence and playback performance may vary by console. Background transfers cannot use in-app credentials.
 
-[Setup and controls](https://github.com/shun1582/Overdrive-Store-PS4#install) · [Privacy and bug reports](https://github.com/shun1582/Overdrive-Store-PS4/blob/main/SECURITY.md)
+[Setup and controls](https://github.com/shun1582/overdrive-ps4#install) · [Privacy and bug reports](https://github.com/shun1582/overdrive-ps4/blob/main/SECURITY.md)
