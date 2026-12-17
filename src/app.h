@@ -42,6 +42,9 @@ struct App {
  unsigned slideFade=0;
  int qrIndex=0;
  bool retryImage=false;
+ bool reading=false,descFocus=false;
+ unsigned favoriteUs=0;
+ int favoriteGame=-1;
  int descriptionLine=0;
  int shot=0,loadedShot=-1;
  bool fullscreen=false,showInfo=false;

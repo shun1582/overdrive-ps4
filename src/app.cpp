@@ -275,7 +275,7 @@ static void closeSearch(App& a){
 static void input(App& a,uint32_t buttons) {
  a.spin=(a.spin+a.frameUs)%900000;
  if(a.details && a.count && a.shot>=gallerySize(a,selectedGame(a)))a.shot=0;
- if(!a.details){a.mediaClip=-1;a.detailFocus=0;a.shotsFocus=false;a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
+ if(!a.details){a.reading=a.descFocus=false;a.mediaClip=-1;a.detailFocus=0;a.shotsFocus=false;a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
  if(!a.initialized) rebuildResults(a);
  // Approximate exponential easing with a 36 ms time constant.
  float t=a.frameUs/36000.f;
@@ -287,6 +287,15 @@ static void input(App& a,uint32_t buttons) {
  if(a.connected){int ax=sx<0?-sx:sx,ay=sy<0?-sy:sy;if(ax>64 || ay>64)direction=ax>ay?(sx<0?LEFT:RIGHT):(sy<0?UP:DOWN);}
  if(direction!=a.stickDirection){a.stickDirection=direction;a.stickFrames=0;p|=direction;}
  else if(direction){++a.stickFrames;if(a.stickFrames>=24 && (a.stickFrames-24)%8==0)p|=direction;}
+ a.favoriteUs=a.favoriteUs>a.frameUs?a.favoriteUs-a.frameUs:0;
+ if(a.reading){
+  if(p&(CIRCLE|CROSS)){a.reading=false;return;}
+  int last=descriptionLines(gameAt(selectedGame(a)).about)-14;
+  a.descriptionLine+=(p&UP)?-1:(p&DOWN)?1:(p&L1)?-13:(p&R1)?13:0;
+  if(a.descriptionLine>last)a.descriptionLine=last;
+  if(a.descriptionLine<0)a.descriptionLine=0;
+  return;
+ }
  if(a.actionsOpen){
   Commands list=commands(a);
   if(a.queue && (a.jobs[a.jobSelected].game!=a.menuJob || int(a.jobs[a.jobSelected].state)!=a.menuState)){
@@ -310,6 +319,7 @@ static void input(App& a,uint32_t buttons) {
  if(a.details && a.count && !a.confirm && !a.queue && !a.fullscreen){
   if(a.clip<0){
    int game=selectedGame(a);
+   if(p&(L1|R1)){a.reading=true;a.descriptionLine=0;return;}
    bool downloads=*gameAt(game).url;
    if(!downloads && !a.detailFocus)a.detailFocus=2;
    int movies=movieCount(game),shots=gallerySize(a,game);
@@ -329,6 +339,12 @@ static void input(App& a,uint32_t buttons) {
     }
     if(p&CROSS)p=SQUARE;
    }else{
+    if(a.descFocus){
+     if(p&(DOWN|CIRCLE))a.descFocus=false;
+     if(p&CROSS){a.reading=true;a.descriptionLine=0;}
+     return;
+    }
+    if(p&UP){a.descFocus=true;return;}
     if(p&LEFT){if(a.detailFocus==1)a.detailFocus=2;else if(downloads)a.detailFocus=0;return;}
     if(p&RIGHT){a.detailFocus=a.detailFocus?1:2;return;}
     if((p&DOWN) && !a.showInfo && (movies || shots)){
@@ -356,7 +372,7 @@ static void input(App& a,uint32_t buttons) {
      if(p&RIGHT)a.jumpSeconds=10;
      if(p&TRIANGLE)a.jumpSeconds=-999;
     }
-    if(p&(CIRCLE|R2)){a.playing=a.videoReady=false;a.videoMessage="";}
+    if(p&(CIRCLE|R2)){a.playing=a.videoReady=false;a.videoMessage="";if(p&CIRCLE)a.clip=-1;}
     return;
    }
    if(p&(CIRCLE|R2)){a.clip=-1;a.videoMessage="";return;}
@@ -509,16 +525,9 @@ static void input(App& a,uint32_t buttons) {
   if(p&(LEFT|RIGHT)){a.showInfo=false;a.shot=(a.shot+((p&LEFT)?n-1:1))%n;return;}
   if(a.fullscreen){if(p&CIRCLE)a.fullscreen=false;return;}
  }
- if(p&R3 && a.count){int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoritesDirty=true;
+ if(p&R3 && a.count){int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoriteGame=id;a.favoriteUs=a.favorites[id]?340000:0;a.favoritesDirty=true;
   if(a.favoritesOnly){rebuildResults(a);if(!a.count)a.details=false;}return;}
  if(a.details) {
-  if(a.count && (p&(UP|DOWN|L1|R1))){
-   int maxLine=descriptionLines(gameAt(selectedGame(a)).about)-4;
-   a.descriptionLine+=(p&UP)?-1:(p&DOWN)?1:(p&L1)?-4:4;
-   if(a.descriptionLine>maxLine)a.descriptionLine=maxLine;
-   if(a.descriptionLine<0)a.descriptionLine=0;
-   return;
-  }
   if(p&CIRCLE){
    a.details=false;
    if(a.returnToSearch){a.search=true;a.inResults=a.count>0;a.returnToSearch=false;}
@@ -540,7 +549,7 @@ static void input(App& a,uint32_t buttons) {
    if(p&RIGHT){if(a.heroFocus<2)++a.heroFocus;a.slideFade=0;return;}
    if(p&LEFT){if(a.heroFocus>0)--a.heroFocus;a.slideFade=0;return;}
    if(a.heroFocus==1 && (p&CROSS)){
-    int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoritesDirty=true;return;
+    int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoriteGame=id;a.favoriteUs=a.favorites[id]?340000:0;a.favoritesDirty=true;return;
    }
    if(a.heroFocus==2 && (p&UP) && a.slide>0)p=L1;
    if(a.heroFocus==2 && (p&DOWN))p=R1;
@@ -731,11 +740,14 @@ static void page(uint32_t* pixels,const App& a) {
   memcpy(fb,wash,sizeof(wash));
  }
  if(a.details && !a.confirm && !a.queue && a.clip<0 && a.bannerGame>=0 && a.bannerGame==selectedGame(a)){
-  for(int y=0;y<App::bannerH;++y){
-   int edge=y<100?150-y*3/2:y>310?(y-310)*255/110:0;
+  constexpr int heroHeight=460;
+  for(int y=0;y<heroHeight;++y){
+   int t=y<265?0:(y-265)*256/(heroHeight-266);
+   int edge=y<100?150-y*3/2:t*t*(768-2*t)/65536;
    for(int x=0;x<App::bannerW;++x){
     int shade=x<440?255-x*200/440:55;
-    fb[y*WIDTH+340+x]=blendGlass(a.banner[y*App::bannerW+x],BG,shade>edge?shade:edge);
+    auto &out=fb[y*WIDTH+340+x];
+    out=blendGlass(a.banner[(y*App::bannerH/heroHeight)*App::bannerW+x],out,shade+(256-shade)*edge/256);
    }
   }
  }
@@ -788,7 +800,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.20"),131,"PS4    v0.9.20",MUTED);
+   text(1228-textWidth("PS4    v0.9.21"),131,"PS4    v0.9.21",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);
@@ -820,7 +832,7 @@ static void page(uint32_t* pixels,const App& a) {
   int start=a.selected/6*6;
   for(int i=start;i<a.count && i<start+6;++i){
    int y=207+(i-start)*72,id=a.matches[i];
-   if(!a.sidebar && a.inResults && i==a.selected)glass(40,y,464,69,16,true);
+   if(!a.sidebar && a.inResults && i==a.selected)option(a,40,y,464,69,true);
    if(coverPixels(a,id))artwork(a,id,52,y+4,46,61);
    else{
     rect(52,y+4,46,61,rgb(32,41,54),9);
@@ -838,7 +850,7 @@ static void page(uint32_t* pixels,const App& a) {
   for(int i=0;i<40;++i){
    int x=542+(i%10)*70,y=245+(i/10)*75;
    bool focus=!a.sidebar && !a.inResults && i==a.key;
-   keycap(x,y,59,61,focus);
+   keycap(a,x,y,59,61,focus);
    char c[2]={KEYS[i],0};
    if(i==36){
     auto ink=focus?BG:WHITE;
@@ -922,7 +934,7 @@ static void page(uint32_t* pixels,const App& a) {
   for(int k=0;k<2;++k){
    bool focus=a.toolbar==k && !a.sidebar;
    int x=k?201:48;
-   if(focus)rect(x,177,140,46,WHITE,23);
+   if(focus)selectedButton(a,x,177,140,46,WHITE,23);
    else glass(x,177,140,46,23,false);
    centered(x,184,140,k?(a.grid?"List view":"Grid view"):"Filters",focus?BG:WHITE);
   }
@@ -986,7 +998,7 @@ static void page(uint32_t* pixels,const App& a) {
    footer=state==READY || state==FAILED || state==CANCELLED || state==PAUSED?
     "X Install / Retry    O Back    OPTIONS More":"O Back    OPTIONS More";
   }
-  else if(a.details)footer=a.shotsFocus?(a.mediaClip>=0?"X Play trailer    O Buttons":"X Enlarge    O Buttons"):"X Select    L1/R1 Description    O Back    OPTIONS More";
+  else if(a.details)footer=a.descFocus?"X More details    O Buttons":a.shotsFocus?(a.mediaClip>=0?"X Play trailer    O Buttons":"X Enlarge    O Buttons"):"X Select    Up Description    O Back    OPTIONS More";
   else if(a.discover && a.shelf<0 && a.heroFocus==2)footer="Up/Down Featured    X View game    O Menu";
   else if(a.discover && a.shelf<0 && a.heroFocus==1)footer="X Toggle favorite    O Menu    OPTIONS More";
   else footer=a.discover && a.shelf>=0?"X View game    O Top    OPTIONS More":"X View game    O Menu    OPTIONS More";
@@ -1010,6 +1022,7 @@ void render(uint32_t* pixels,const App& a){
  fb=pixels;
  if(a.tour.step && a.tour.step<=3){showcase(a);return;}
  page(pixels,a);
+ if(a.reading){reader(a);return;}
  if(a.tour.step){coach(a);return;}
  if(a.actionsOpen){
   Commands list=commands(a);
@@ -1018,7 +1031,7 @@ void render(uint32_t* pixels,const App& a){
   text(850,128,"Options",WHITE);
   for(int i=0;i<list.count;++i){
    int y=182+i*64;
-   if(i==a.actionRow)rect(834,y,382,56,WHITE,14);
+   if(i==a.actionRow)selectedButton(a,834,y,382,56,WHITE,14);
    text(856,y+12,list.label[i],i==a.actionRow?BG:WHITE);
   }
   guide::row("X Select    O Back",655,false);
@@ -1057,10 +1070,11 @@ static void animateTabs(App& a){
 void update(App& a,uint32_t buttons){
  input(a,buttons);
  animateTabs(a);
- int focus=a.sources.page?10000+a.sources.page*100+a.sources.row*10+a.sources.choice:
+ int focus=a.actionsOpen?90000+a.actionRow:a.sources.page?10000+a.sources.page*100+a.sources.row*10+a.sources.choice:
     a.accountMode?20000+a.accountMode*100+a.method*10+a.browser+a.accountKey:
-    a.sidebar?30000+a.nav:a.settings?40000+a.settingsRow:a.search?50000+a.key:
-    a.filters?60000+a.filterRow:a.queue?70000+a.jobSelected:a.details?80000+a.shot+(a.clip+1)*20:selectedGame(a);
+    a.sidebar?30000+a.nav:a.settings?40000+a.settingsRow:a.search?(a.inResults?51000+a.selected:50000+a.key):
+    a.filters?60000+a.filterRow:a.queue?70000+a.jobSelected:a.details?80000+(a.shotsFocus?20+a.shot+10*(a.mediaClip+1):a.descFocus?4:a.detailFocus)+(a.clip+1)*100:
+    a.toolbar>=0?91000+a.toolbar:a.discover && a.shelf<0?92000+a.heroFocus:selectedGame(a);
  if(focus!=a.focusId){a.focusId=focus;a.hover=0;}
  float dt=a.frameUs/48000.f;
  a.hover+=(1-a.hover)*(dt/(1+dt));

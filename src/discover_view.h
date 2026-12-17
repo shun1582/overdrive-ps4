@@ -94,12 +94,12 @@ static void discoverView(const App& a){
  paragraph(49,y+101,438,4,decks[a.slide]);
  bool view=!a.sidebar && a.heroFocus==0;
  bool save=!a.sidebar && a.heroFocus==1;
- if(view)rect(48,y+236,162,56,WHITE,28);
+ if(view)selectedButton(a,48,y+236,162,56,WHITE,28);
  else glass(48,y+236,162,56,28,false);
  centered(48,y+248,162,"View game",view?BG:WHITE);
- if(save)rect(221,y+236,a.favorites[id]?147:242,56,WHITE,28);
+ if(save)selectedButton(a,221,y+236,a.favorites[id]?147:242,56,WHITE,28);
  else glass(221,y+236,a.favorites[id]?147:242,56,28,false);
- emblem(1,241,y+252,save?BG:WHITE);
+ favoriteHeart(a,id,241,y+252,save?BG:WHITE);
  text(278,y+248,a.favorites[id]?"Saved":"Add to favorites",save?BG:WHITE);
  unsigned t=a.slideFade?(a.slideFade*256/430000):256;
  unsigned alpha=t*t*(768-2*t)>>16;

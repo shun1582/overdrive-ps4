@@ -117,7 +117,7 @@ static bool fetch(unsigned task,const char* url){
  FILE* f=fopen(path,"wb");if(!f)return false;
  static unsigned char buffer[65536];
  unsigned size=0;bool ok=false;
- while(current(task) && size<180*1024*1024){
+ while(current(task) && size<384*1024*1024){
   int got=sceHttpReadData(request.req,buffer,sizeof(buffer));
   if(got<=0){ok=got==0 && size>1024;break;}
   if(fwrite(buffer,1,got,f)!=(size_t)got)break;
@@ -138,12 +138,14 @@ static const char* play(unsigned task,int key){
  if(!local && !strncmp(id,"https://",8)){
   if(!fetch(task,id))return "Trailer unavailable. Try the QR option.";
  }else if(!local){
- snprintf(url,sizeof(url),"https://cdn.cloudflare.steamstatic.com/steam/apps/%s/movie480.mp4",id);
- if(!fetch(task,url)){
-  if(!current(task))return "";
-  snprintf(url,sizeof(url),"https://cdn.akamai.steamstatic.com/steam/apps/%s/movie480.mp4",id);
-  if(!fetch(task,url))return "Video unavailable. Try another trailer or the QR option.";
- }
+  bool loaded=false;
+  for(int i=0;i<4 && !loaded;++i){
+   if(!current(task))return "";
+   snprintf(url,sizeof(url),"https://cdn.%s.steamstatic.com/steam/apps/%s/movie%s.mp4",
+            (i&1)?"akamai":"cloudflare",id,i<2?"_max":"480");
+   loaded=fetch(task,url);
+  }
+  if(!loaded)return "Video unavailable. Try another trailer or the QR option.";
  }
  if(!current(task))return "";
  Init cfg={};cfg.alloc=allocate;cfg.release=release;cfg.texture=texture;cfg.unmap=unmap;
@@ -208,7 +210,7 @@ static const char* play(unsigned task,int key){
   stop(player);
  }
  closePlayer(player);
- return shown?"Trailer ended. Press X to replay.":"Video format unavailable. Try the QR option.";
+ return shown?"":"Video format unavailable. Try the QR option.";
 }
 static void run(unsigned task,int key){
  const char* msg=play(task,key);
@@ -230,7 +232,7 @@ static void tick(App& a){
  if(a.jumpSeconds){seek=a.jumpSeconds;a.jumpSeconds=0;warning="";}
  a.videoMessage=warning;
  a.videoBytes=downloaded;
- if(finished==requested){a.playing=false;a.videoReady=false;a.videoMessage=result;wanted=-1;return;}
+ if(finished==requested){if(!*result)a.clip=-1;a.playing=false;a.videoReady=false;a.videoMessage=result;wanted=-1;return;}
  if(seen!=revision){
   int swap=pending;pending=displayed;displayed=swap;
   a.movieFrame=frames[displayed];a.positionMs=stamp;seen=revision;a.videoReady=true;

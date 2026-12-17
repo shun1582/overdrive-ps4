@@ -1,3 +1,41 @@
+static void reader(const App& a){
+ const auto& g=gameAt(selectedGame(a));
+ const char* body=*g.about?g.about:"No description available.";
+ for(int i=0;i<WIDTH*HEIGHT;i++)fb[i]=blendGlass(fb[i],BG,195);
+ rect(319,39,642,642,rgb(67,69,77),29);
+ rect(320,40,640,640,rgb(25,27,33),28);
+ text(362,76,g.title,WHITE,1,918);
+ rect(362,126,556,1,FOCUS);
+ paragraph(362,146,548,14,body,a.descriptionLine);
+ int lines=descriptionLines(body);
+ if(lines>14){
+  int h=420*14/lines;if(h<16)h=16;
+  rect(916,146,4,420,FOCUS,2);
+  rect(916,146+(420-h)*a.descriptionLine/(lines-14),4,h,WHITE,2);
+ }
+ rect(362,590,556,1,FOCUS);
+ guide::row(lines>14?"Up/Down Scroll    L1/R1 Page    O Close":"O Close",610,false);
+}
+
+// Enlarge short headings with bilinear filtering of the display font.
+static void gameTitle(const char* title,int width){
+ if(width>780){paragraph(80,162,780,2,title);return;}
+ int scale=width>585?780*256/width:340;
+ int x=78;
+ for(auto c=(const unsigned char*)title;*c;++c){
+  int index=(*c>=32 && *c<=126?*c:63)-32;
+  auto pixels=DISPLAY_BITMAP[index];
+  for(int j=0;j*256<59*scale;++j)for(int i=0;i*256<55*scale;++i){
+   int u=i*65536/scale,v=j*65536/scale;
+   auto q=pixels+(v>>8)*56+(u>>8);
+   int dx=u&255,dy=v&255;
+   int alpha=((q[0]*(256-dx)+q[1]*dx)*(256-dy)+(q[56]*(256-dx)+q[57]*dx)*dy)>>16;
+   auto& out=fb[(158+j)*WIDTH+x+i];
+   if(alpha)out=blendGlass(out,WHITE,alpha);
+  }
+  x+=(DISPLAY_ADVANCE[index]*scale+128)/256;
+ }
+}
 static void spinner(const App& a,int x,int y,int r){
  static constexpr int unit[][2]={{0,-100},{50,-87},{87,-50},{100,0},{87,50},{50,87},{0,100},{-50,87},{-87,50},{-100,0},{-87,-50},{-50,-87}};
  int d=r/4;
@@ -34,11 +72,10 @@ static void detailsView(const App& a){
  // The wide art runs behind the navigation and fades into the media shelf.
  if(a.bannerGame!=id && coverPixels(a,id))artwork(a,id,734,111,216,288);
  snprintf(s,sizeof(s),"PS4    /    %s",*g.genres?g.genres:"Game");
- text(80,119,s,ACCENT,3,633);
+ text(80,128,s,ACCENT,3,633);
  int titleW=0;
  for(const unsigned char* c=(const unsigned char*)g.title;*c;++c)titleW+=DISPLAY_ADVANCE[(*c>=32 && *c<=126?*c:63)-32];
- if(titleW<680)text(78,146,g.title,WHITE,2,780);
- else paragraph(80,147,608,2,g.title);
+ gameTitle(g.title,titleW);
  int j=jobFor(a,id);
  const char* action="Download game";
  if(!*g.url)action="No download available";
@@ -46,42 +83,48 @@ static void detailsView(const App& a){
   JobState state=a.jobs[j].state;
   action=state==READY?"Install game":state==FAILED || state==CANCELLED?"Retry download":"View download";
  }
- const char* desc=*g.about?g.about:*g.publisher?g.publisher:"No description available.";
- paragraph(80,216,548,4,desc,a.descriptionLine);
- int lines=descriptionLines(desc);
- if(lines>4){
-  int thumb=448/lines;if(thumb<12)thumb=12;
-  rect(630,222,4,112,FOCUS,2);
-  rect(630,222+(112-thumb)*a.descriptionLine/(lines-4),4,thumb,WHITE,2);
+ const char* desc=*g.about?g.about:"No description available.";
+ int lift=a.descFocus?int(a.hover*5):0;
+ if(a.descFocus)rect(76-lift,238-lift,590+2*lift,126+2*lift,WHITE,19);
+ const auto tint=rgb(24,27,33);
+ rect(78-lift,240-lift,586+2*lift,122+2*lift,tint,17);
+ paragraph(98,250,548,2,desc);
+ for(int y=278;y<310;y++)for(int x=96;x<650;x++){
+  auto& out=fb[y*WIDTH+x];
+  out=blendGlass(out,tint,(y-277)*8);
  }
+ text(98,318,"More details",a.descFocus?WHITE:ACCENT);
+ for(int k=-6;k<=6;++k)rect(249-(k<0?-k:k),334+k,3,1,WHITE);
  const char* labels[]={action,!(n+movieCount(id))?"Find trailers":a.showInfo?"Media":"Game info",a.favorites[id]?"Saved":"Favorite"};
  int left=80;
  const int order[]={0,2,1};
  for(int i:order){
-  int w=textWidth(labels[i])+44;
+  int icon=i==2?32:0;
+  int w=textWidth(labels[i])+44+icon;
   bool enabled=i || *g.url;
-  bool focus=enabled && !a.shotsFocus && (a.detailFocus==i || (i==2 && !*g.url && !a.detailFocus));
-  if(focus)rect(left,357,w,53,WHITE,26);
-  else glass(left,357,w,53,26,false);
-  centered(left,369,w,labels[i],focus?BG:enabled?WHITE:MUTED);
+  bool focus=enabled && !a.descFocus && !a.shotsFocus && (a.detailFocus==i || (i==2 && !*g.url && !a.detailFocus));
+  if(focus)selectedButton(a,left,382,w,53,WHITE,26);
+  else glass(left,382,w,53,26,false);
+  if(icon)favoriteHeart(a,id,left+17,396,focus?BG:WHITE);
+  centered(left+icon,394,w-icon,labels[i],focus?BG:enabled?WHITE:MUTED);
   left+=w+14;
  }
- glass(958,254,278,160,16,false);
- text(980,268,*g.publisher?g.publisher:"Publisher unknown",WHITE,3,1218);
- text(980,306,*g.date?g.date:"Date unavailable",MUTED,3);
+ glass(958,278,278,160,16,false);
+ text(980,292,*g.publisher?g.publisher:"Publisher unknown",WHITE,3,1218);
+ text(980,330,*g.date?g.date:"Date unavailable",MUTED,3);
  snprintf(s,sizeof(s),"%s    %s",g.id,g.region);
- text(980,338,s,MUTED,3,1218);
- if(g.size)sizeBadge(g,978,370);
+ text(980,362,s,MUTED,3,1218);
+ if(g.size)sizeBadge(g,978,394);
  int movies=movieCount(id),total=n+movies;
  if(total && !a.showInfo){
-  text(48,450,"Media",WHITE);
+  text(48,460,"Media",WHITE);
   int pos=!a.shotsFocus?0:a.mediaClip>=0?a.mediaClip:movies+a.shot;
   snprintf(s,sizeof(s),"%d   /   %d",pos+1,total);
-  text(1230-textWidth(s),450,s,MUTED);
+  text(1230-textWidth(s),460,s,MUTED);
   int first=galleryStart(pos,total);
   for(int i=first;i<total && i<first+5;++i){
    int x=48+(i-first)*240;
-   int top=496-(i==pos?(int)(a.hover*6):0);
+   int top=504-(i==pos?(int)(a.hover*6):0);
    if(a.shotsFocus && i==pos)rect(x-5,top-5,234,136,WHITE,14);
    if(i>=movies){galleryImage(a,id,i-movies,x,top,false);continue;}
    rect(x,top,224,126,PANEL,10);
@@ -97,7 +140,7 @@ static void detailsView(const App& a){
    snprintf(s,sizeof(s),"Trailer %d",i+1);centered(x,top+82,224,s,WHITE);
   }
  }else{
-  text(48,450,"Game information",WHITE);
+  text(48,460,"Game information",WHITE);
   field(48,497,"Publisher",g.publisher);field(705,497,"Released",g.date);
   field(48,539,"Title ID",g.id);field(392,539,"Region",g.region);
   field(705,539,"Version",g.version);field(956,539,"Firmware",g.firmware);

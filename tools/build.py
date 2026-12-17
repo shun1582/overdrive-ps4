@@ -92,7 +92,7 @@ def main():
     if sfo.exists():
         sfo.unlink()  # Only this generated build output is replaced.
     run([pkgtool, 'sfo_new', sfo])
-    version = '00.04' if diagnostic else '00.45'
+    version = '00.04' if diagnostic else '00.46'
     entries = {
         'APP_TYPE': ('Integer', 4, '1'), 'APP_VER': ('Utf8', 8, version),
         'ATTRIBUTE': ('Integer', 4, '0'), 'CATEGORY': ('Utf8', 4, 'gd'),

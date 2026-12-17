@@ -6,6 +6,7 @@
 #include "library_snapshot.h"
 #include "resume_check.h"
 #include "gallery_sources.h"
+#include "../generated/steam_art.h"
 #include "job_record.h"
 #include "package_check.h"
 #include "file_check.h"
@@ -118,7 +119,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.20 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.21 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -573,7 +574,7 @@ static void loadCover(int game,bool banner=false){
  const Game& g=gameAt(game);
  char cache[160];
  // Direct-mapped banner cache caps disk use at eight images.
- if(banner)snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/stage914-%d.bin",game%8);
+ if(banner)snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/stage921-%d.bin",game%8);
  else snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/%s%s.argb",g.id,
   (!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519"))?"-19":"");
  size_t bytes=banner?sizeof(bannerPixels):sizeof(coverPixels);
@@ -586,13 +587,13 @@ static void loadCover(int game,bool banner=false){
   fclose(f);
  }
  if(!ok){
-  ok=bundled(g.id,banner,pixels);
+  if(!banner)ok=bundled(g.id,false,pixels);
   bool western=!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519");
   if(!ok && !banner && western)
    ok=fetchArt("https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_600x900.jpg",false,pixels);
   const char* alt=altCovers[game];
   if(!ok && !banner && *alt && strcmp(alt,g.cover))ok=fetchArt(alt,false,pixels);
-  if(!ok)ok=fetchArt(banner?g.hero:g.cover,banner,pixels);
+  if(!ok && !banner)ok=fetchArt(g.cover,false,pixels);
   if(!ok && !banner){
    // Try one different edition before falling back to landscape art.
    for(int i=0;i<catalogCount();++i){
@@ -604,10 +605,32 @@ static void loadCover(int game,bool banner=false){
    if(!ok && *g.hero)ok=fetchArt(g.hero,false,pixels);
   }
   if(!ok && banner){
+   // Only use designated store artwork. Gallery stills stay in Media.
+   auto storeHero=[&](int index){
+    const char* url=gameAt(index).hero;
+    if(!strstr(url,"image.api.playstation.com/") || strstr(url,"PREVIEW_SCREENSHOT"))return false;
+    size_t length=strcspn(url,"?");
+    for(int k=0;k<shotCount(index);k++){
+     const char* still=shotUrl(index*10+k);
+     if(length==strcspn(still,"?") && !strncmp(url,still,length))return false;
+    }
+    return loadStill(url,true,[&](const char* variant){
+     lock();bool current=wantedBanner==game;unlock();
+     return current && fetchArt(variant,true,pixels);
+    });
+   };
+   ok=storeHero(game);
+   for(int i=0;!ok && i<catalogCount();++i){
+    const auto& other=gameAt(i);
+    if(i!=game && !strcmp(g.title,other.title) && !strcmp(g.publisher,other.publisher)
+        && strcmp(g.hero,other.hero))ok=storeHero(i);
+   }
    lock();bool current=wantedBanner==game;unlock();
-   if(current)ok=fetchArt(g.alternate,true,pixels);
-   if(current && !ok && shotCount(game) && strcmp(g.alternate,shotUrl(game*10)))
-    ok=fetchArt(shotUrl(game*10),true,pixels);
+   if(!ok && current && steamArt[game]){
+    char url[160];
+    snprintf(url,sizeof(url),"https://cdn.cloudflare.steamstatic.com/steam/apps/%u/library_hero.jpg",steamArt[game]);
+    ok=fetchArt(url,true,pixels);
+   }
   }
   if(ok){
    char temp[180];snprintf(temp,sizeof(temp),"%s.tmp",cache);

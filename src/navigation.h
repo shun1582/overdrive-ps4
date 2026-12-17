@@ -52,3 +52,19 @@ static void emblem(int tab,int x,int y,uint32_t color){
   uint32_t& dst=fb[(y+j)*WIDTH+x+i];dst=blendGlass(dst,color,masks[tab][j][i]*16);
  }
 }
+
+static void favoriteHeart(const App& a,int id,int x,int y,uint32_t ink){
+ if(!a.favorites[id]){emblem(1,x,y,ink);return;}
+ float t=id==a.favoriteGame?a.favoriteUs/340000.f:0;
+ float radius=9.f+32.f*t*(1-t)*(t-.25f);
+ for(int j=-17;j<=17;j++)for(int i=-17;i<=17;i++){
+  int coverage=0;
+  for(int v=0;v<3;v++)for(int u=0;u<3;u++){
+   float X=(i+(u+.5f)/3)/radius,Y=(1-j-(v+.5f)/3)/radius;
+   float q=X*X+Y*Y-1;
+   if(q*q*q<X*X*Y*Y*Y)coverage++;
+  }
+  auto& c=fb[(y+12+j)*WIDTH+x+12+i];
+  if(coverage)c=blendGlass(c,rgb(238,54,91),coverage*256/9);
+ }
+}

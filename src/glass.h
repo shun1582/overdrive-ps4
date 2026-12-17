@@ -56,13 +56,20 @@ static void glass(int x,int y,int w,int h,int r,bool hot,float lift=0,float velo
 static void option(const App& a,int x,int y,int w,int h,bool active){
  if(active){
   int d=int(a.hover*4);
-  glass(x-d,y,w+2*d,h,h>54?24:h/2,true);
+  glass(x-d,y-d/2,w+2*d,h+2*(d/2),h>54?24:h/2,true);
  }else if(w>310)rect(x+16,y+h-1,w-32,1,rgb(52,54,60));
  else rect(x,y,w,h,PANEL,14);
 }
 
-static void keycap(int x,int y,int w,int h,bool focus){
+static void selectedButton(const App& a,int x,int y,int w,int h,uint32_t color,int radius){
+ int d=int(a.hover*5+.5f);
+ rect(x-d,y-d/2,w+2*d,h+2*(d/2),color,radius+d/2);
+}
+
+static void keycap(const App& a,int x,int y,int w,int h,bool focus){
  if(focus){
+  int lift=int(a.hover*3+.5f);
+  x-=lift;y-=lift;w+=2*lift;h+=2*lift;
   for(int d=6;d>0;--d){
    for(int j=-d;j<h+d;++j)for(int i=-d;i<w+d;++i){
     if(i>=6 && i<w-6 && j>=6 && j<h-6)continue;

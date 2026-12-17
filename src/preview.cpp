@@ -40,11 +40,14 @@ static void tests(){
  for(int k=4;k<n;k++)dropStill(demo,game,k);
  assert(!demo.fullscreen && !gallerySize(demo,game) && gallerySlot(demo,game,0)<0);
 
- assert(a.sort==5);a.sort=0;rebuildResults(a);press(a,CROSS);press(a,R1);assert(a.descriptionLine>0);
- press(a,R1);assert(a.descriptionLine>1);
+ press(a,CROSS);press(a,UP);assert(a.descFocus);press(a,CROSS);assert(a.reading);
+ press(a,DOWN);press(a,UP);assert(!a.descriptionLine);press(a,CIRCLE);assert(!a.reading && a.details);
+ press(a,DOWN);assert(!a.descFocus);press(a,CIRCLE);
+ assert(a.sort==5);a.sort=0;rebuildResults(a);press(a,CROSS);press(a,R1);assert(a.reading);
+ press(a,DOWN);assert(a.descriptionLine>0);
  for(int k=0;k<100;++k)press(a,R1);
  int last=a.descriptionLine;press(a,DOWN);assert(last==a.descriptionLine);
- if(a.shotsFocus)press(a,UP);press(a,CIRCLE);press(a,CROSS);assert(a.descriptionLine==0);press(a,CIRCLE);
+ press(a,CIRCLE);assert(a.details && !a.reading);press(a,CIRCLE);press(a,CROSS);assert(a.descriptionLine==0);press(a,CIRCLE);
  FILE* f=tmpfile();assert(f);
  fputs("OD1 30000000000 1\nCUSA09386\nEND\n",f);rewind(f);
  bool ids[MAX_GAMES]={};int64_t space=0;
@@ -86,7 +89,7 @@ static void tests(){
  for(int i=0;i<catalogCount();++i)press(a,L1);assert(a.selected==0);
 
  // Favorites-only results and removing the last favorite must be safe.
- int favorite=selectedGame(a);press(a,R3);assert(a.favorites[favorite] && a.favoritesDirty);
+ int favorite=selectedGame(a);press(a,R3);assert(a.favorites[favorite] && a.favoritesDirty && a.favoriteUs && a.favoriteGame==favorite);
  a.favoritesOnly=true;rebuildResults(a);assert(a.count==1 && selectedGame(a)==favorite);
  press(a,R3);assert(a.count==0 && !a.favorites[favorite]);
  a.favoritesOnly=false;
@@ -175,14 +178,14 @@ static void tests(){
  press(a,CROSS);assert(a.paused);press(a,CROSS);assert(!a.paused);
  press(a,LEFT);assert(a.jumpSeconds==-10);press(a,RIGHT);assert(a.jumpSeconds==10);
  press(a,TRIANGLE);assert(a.jumpSeconds==-999);press(a,SQUARE);assert(a.muted);
- press(a,CIRCLE);assert(!a.playing);
- press(a,DOWN);assert(a.clip==1);press(a,CROSS);assert(a.playing);press(a,CIRCLE);
+ press(a,R2);assert(!a.playing);
+ press(a,DOWN);assert(a.clip==1);press(a,CROSS);assert(a.playing);press(a,R2);
  press(a,UP);press(a,UP);press(a,CROSS);assert(!a.playing);
  press(a,RIGHT);assert(a.qrIndex==1);press(a,LEFT);assert(!a.qrIndex);
  press(a,CIRCLE);assert(a.clip==-1 && a.details && !a.shot);
  press(a,RIGHT);assert(a.detailFocus>0);
  for(int i=0;i<100 && !a.shotsFocus;++i)press(a,DOWN);assert(a.shotsFocus);
- assert(a.mediaClip==0);press(a,CROSS);assert(a.playing);press(a,CIRCLE);press(a,CIRCLE);
+ assert(a.mediaClip==0);press(a,CROSS);assert(a.playing);press(a,CIRCLE);assert(a.clip==-1 && a.details && a.shotsFocus && a.mediaClip==0);
  press(a,LEFT);assert(a.shot==shotCount(first)-1);press(a,RIGHT);assert(!a.shot);
  for(int k=0;k<4 && a.mediaClip>=0;k++)press(a,RIGHT);assert(a.mediaClip==-1);press(a,RIGHT);assert(a.shot==1);
  press(a,CROSS);assert(a.fullscreen);press(a,CIRCLE);assert(!a.fullscreen && a.details);press(a,UP);press(a,CIRCLE);
@@ -263,8 +266,12 @@ int main(int argc,char** argv){
   if(a.shelf<0){a.bannerGame=selectedGame(a);if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;}
   for(int i=0;i<12;++i){int id=discoveryTile(a,i);if(id>=0){a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}}
  }
- if(!strcmp(page,"media")){
-  a.discover=true;press(a,CROSS);press(a,DOWN);a.bannerGame=selectedGame(a);
+ if(!strcmp(page,"media") || !strcmp(page,"gamepage") || !strcmp(page,"reader")){
+  a.discover=true;if(strcmp(page,"media"))a.slide=10;press(a,CROSS);
+  if(!strcmp(page,"gamepage")){press(a,R3);for(int i=0;i<24;i++)update(a,0);}
+  if(!strcmp(page,"reader")){press(a,UP);press(a,CROSS);}
+  if(!strcmp(page,"media"))press(a,DOWN);
+  a.bannerGame=selectedGame(a);
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
  }
  if(!strcmp(page,"feature")){
