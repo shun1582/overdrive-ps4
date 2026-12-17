@@ -31,20 +31,8 @@ static void detailsView(const App& a){
  int id=selectedGame(a),n=gallerySize(a,id);
  const Game& g=gameAt(id);
  char s[200];
- rect(48,99,1184,336,rgb(15,18,24),12);
- feature(a,id,292,99);
- // Darken the bright edge of the art behind the description.
- for(int x=292;x<759;++x){
-  int amount=x<600?(x-292)*110/308:(759-x)*110/159;
-  for(int y=99;y<435;++y){
-   uint32_t& pixel=fb[y*WIDTH+x];uint32_t out=0xff000000;
-   for(int c=0;c<24;c+=8){
-    unsigned base=(rgb(15,18,24)>>c)&255;
-    out|=((((pixel>>c)&255)*(255-amount)+base*amount)/255)<<c;
-   }
-   pixel=out;
-  }
- }
+ // The wide art runs behind the navigation and fades into the media shelf.
+ if(a.bannerGame!=id && coverPixels(a,id))artwork(a,id,734,111,216,288);
  snprintf(s,sizeof(s),"PS4    /    %s",*g.genres?g.genres:"Game");
  text(80,119,s,ACCENT,3,633);
  int titleW=0;
@@ -66,28 +54,47 @@ static void detailsView(const App& a){
   rect(630,222,4,112,FOCUS,2);
   rect(630,222+(112-thumb)*a.descriptionLine/(lines-4),4,thumb,WHITE,2);
  }
- const char* labels[]={action,movieCount(id)?"Trailers":"Find trailers",a.favorites[id]?"Saved":"Favorite"};
+ const char* labels[]={action,!(n+movieCount(id))?"Find trailers":a.showInfo?"Media":"Game info",a.favorites[id]?"Saved":"Favorite"};
  int left=80;
- for(int i=0;i<3;i++){
+ const int order[]={0,2,1};
+ for(int i:order){
   int w=textWidth(labels[i])+44;
   bool enabled=i || *g.url;
-  bool focus=enabled && !a.shotsFocus && a.detailFocus==i;
+  bool focus=enabled && !a.shotsFocus && (a.detailFocus==i || (i==2 && !*g.url && !a.detailFocus));
   if(focus)rect(left,357,w,53,WHITE,26);
   else glass(left,357,w,53,26,false);
   centered(left,369,w,labels[i],focus?BG:enabled?WHITE:MUTED);
   left+=w+14;
  }
- if(g.size)sizeBadge(g,a.bannerGame==id?1010:872,370);
- if(n && !a.showInfo){
-  text(48,450,"Screenshots",WHITE);
-  snprintf(s,sizeof(s),"%d   /   %d",a.shot+1,n);
+ glass(958,254,278,160,16,false);
+ text(980,268,*g.publisher?g.publisher:"Publisher unknown",WHITE,3,1218);
+ text(980,306,*g.date?g.date:"Date unavailable",MUTED,3);
+ snprintf(s,sizeof(s),"%s    %s",g.id,g.region);
+ text(980,338,s,MUTED,3,1218);
+ if(g.size)sizeBadge(g,978,370);
+ int movies=movieCount(id),total=n+movies;
+ if(total && !a.showInfo){
+  text(48,450,"Media",WHITE);
+  int pos=!a.shotsFocus?0:a.mediaClip>=0?a.mediaClip:movies+a.shot;
+  snprintf(s,sizeof(s),"%d   /   %d",pos+1,total);
   text(1230-textWidth(s),450,s,MUTED);
-  int first=galleryStart(a.shot,n);
-  for(int i=first;i<first+5 && i<n;++i){
+  int first=galleryStart(pos,total);
+  for(int i=first;i<total && i<first+5;++i){
    int x=48+(i-first)*240;
-   int top=496-(i==a.shot?(int)(a.hover*6):0);
-   if(a.shotsFocus && i==a.shot)rect(x-5,top-5,234,136,ACCENT,14);
-   galleryImage(a,id,i,x,top,false);
+   int top=496-(i==pos?(int)(a.hover*6):0);
+   if(a.shotsFocus && i==pos)rect(x-5,top-5,234,136,WHITE,14);
+   if(i>=movies){galleryImage(a,id,i-movies,x,top,false);continue;}
+   rect(x,top,224,126,PANEL,10);
+   if(a.bannerGame==id){
+    for(int y=0;y<126;y++)for(int u=0;u<224;u++){
+     auto &out=fb[(y+top)*WIDTH+x+u];
+     unsigned pixel=a.banner[(y*3+20)*App::bannerW+u*3+220];
+     out=roundedPixel(out,blendGlass(pixel,BG,90+y),u,y,224,126,10);
+    }
+   }
+   rect(x+90,top+25,44,44,WHITE,22);
+   for(int dy=-10;dy<=10;dy++)rect(x+106,top+47+dy,18-(dy<0?-dy:dy)*16/10,1,BG);
+   snprintf(s,sizeof(s),"Trailer %d",i+1);centered(x,top+82,224,s,WHITE);
   }
  }else{
   text(48,450,"Game information",WHITE);

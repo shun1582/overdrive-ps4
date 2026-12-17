@@ -3,7 +3,13 @@
   <h1>Overdrive Store for PS4</h1>
   <p>Browse games, search as you type, watch trailers and manage your own downloads with the PS4 controller.</p>
   <p><strong>v0.9.19 Alpha</strong> &nbsp; · &nbsp; PS4 homebrew &nbsp; · &nbsp; GPL-3.0-or-later</p>
-  <p><a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.19-alpha">Download the alpha</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#controller-guide">Controls</a> &nbsp; · &nbsp; <a href="#build">Build from source</a></p>
+  <p>
+    <a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.19-alpha"><img alt="Download alpha" src="https://img.shields.io/badge/Download%20alpha-0969da?style=for-the-badge"></a>
+    <a href="https://github.com/shun1582/overdrive-ps4/releases"><img alt="All releases" src="https://img.shields.io/badge/All%20releases-334155?style=for-the-badge"></a>
+    <a href="#install"><img alt="Install" src="https://img.shields.io/badge/Install-334155?style=for-the-badge"></a>
+    <a href="#controller-guide"><img alt="Controls" src="https://img.shields.io/badge/Controls-334155?style=for-the-badge"></a>
+    <a href="#build"><img alt="Build from source" src="https://img.shields.io/badge/Build%20from%20source-334155?style=for-the-badge"></a>
+  </p>
 </div>
 
 ![Discover with a featured game, five covers and View game selected](docs/discover.png)

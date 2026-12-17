@@ -3,7 +3,7 @@
 // Inputs are intercepted before the normal action handlers can change user data.
 struct Lesson {const char *title,*hint,*key;unsigned button;};
 static constexpr Lesson lessons[]={
- {"Discover","Browse featured games with Left and Right. Move down to see collections.","Down",DOWN},
+ {"Discover","Move right twice for featured games. Move down from View game for collections.","Down",DOWN},
  {"Collections","L1 and R1 turn pages. Open a game to explore its media.","X  Details",CROSS},
  {"Game details","Press OPTIONS for favorites, screenshots and trailers.","X  Next",CROSS},
  {"Navigation","Move up from the first row to reach the menu.","Up  Menu",UP},

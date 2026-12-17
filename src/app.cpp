@@ -125,7 +125,7 @@ static void text(int x, int y, const char* s, uint32_t color = WHITE,
 }
 static const char* GENRES[]={"All genres","Action","Adventure","Role Playing","Shooter","Puzzle","Sport","Racing","Strategy","Simulation","Horror","Platformer"};
 static const char* REGIONS[]={"All regions","USA","EUR","JAP","ASI","Unknown"};
-static const char* SORTS[]={"Title A-Z","Title Z-A","Smallest first","Largest first","Newest release"};
+static const char* SORTS[]={"Title A-Z","Title Z-A","Smallest first","Largest first","Newest release","Most popular"};
 static const char* KEYS="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -'";
 static bool contains(const char* text,const char* needle) {
  if (!*needle) return true;
@@ -174,9 +174,17 @@ void rebuildResults(App& a) {
   if (!a.installedOnly && a.availability && !*g.url) continue;
   a.matches[a.count++]=i;
  }
+ // Offline editorial ranking. Preserve title order for unranked games.
+ static int rank[MAX_GAMES];
+ if(a.sort==5){
+  int next=1;
+  for(int id:featured)if(!rank[id])rank[id]=next++;
+  for(int id:row0)if(!rank[id])rank[id]=next++;
+  for(int i=0;i<GAME_COUNT;++i)if(!rank[i])rank[i]=MAX_GAMES;
+ }
  for(int i=1;i<a.count;++i){int v=a.matches[i],j=i;const Game& g=gameAt(v);
   while(j>0){const Game& prev=gameAt(a.matches[j-1]);int cmp=strcmp(prev.title,g.title);
-   bool after=a.sort==1?cmp<0:a.sort==2?prev.size>g.size:a.sort==3?prev.size<g.size:a.sort==4?strcmp(prev.date,g.date)<0:cmp>0;
+   bool after=a.sort==5?rank[a.matches[j-1]]>rank[v]:a.sort==1?cmp<0:a.sort==2?prev.size>g.size:a.sort==3?prev.size<g.size:a.sort==4?strcmp(prev.date,g.date)<0:cmp>0;
    if(!after)break;a.matches[j]=a.matches[j-1];--j;}a.matches[j]=v;
  }
 }
@@ -230,7 +238,7 @@ static Commands commands(const App& a){
    list.add("Trailers",R2);
    if(gallerySize(a,selectedGame(a))){
     list.add("Open screenshot",SQUARE);
-    list.add(a.showInfo?"Screenshots":"Game information",L2);
+    list.add(a.showInfo?"Media":"Game information",L2);
    }
    list.add("Downloads",TRIANGLE);
   }else{
@@ -267,7 +275,7 @@ static void closeSearch(App& a){
 static void input(App& a,uint32_t buttons) {
  a.spin=(a.spin+a.frameUs)%900000;
  if(a.details && a.count && a.shot>=gallerySize(a,selectedGame(a)))a.shot=0;
- if(!a.details){a.detailFocus=0;a.shotsFocus=false;a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
+ if(!a.details){a.mediaClip=-1;a.detailFocus=0;a.shotsFocus=false;a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
  if(!a.initialized) rebuildResults(a);
  // Approximate exponential easing with a 36 ms time constant.
  float t=a.frameUs/36000.f;
@@ -303,18 +311,35 @@ static void input(App& a,uint32_t buttons) {
   if(a.clip<0){
    int game=selectedGame(a);
    bool downloads=*gameAt(game).url;
-   if(!downloads && !a.detailFocus)a.detailFocus=1;
-   if(a.shotsFocus && (!gallerySize(a,game) || a.showInfo))a.shotsFocus=false;
+   if(!downloads && !a.detailFocus)a.detailFocus=2;
+   int movies=movieCount(game),shots=gallerySize(a,game);
+   if(a.shotsFocus && ((!shots && !movies) || a.showInfo))a.shotsFocus=false;
    if(a.shotsFocus){
     if(p&(UP|CIRCLE)){a.shotsFocus=false;return;}
+    if(!shots && a.mediaClip<0)a.mediaClip=0;
+    if(p&(LEFT|RIGHT)){
+     int total=movies+shots;
+     int pos=a.mediaClip>=0?a.mediaClip:movies+a.shot;
+     pos=(pos+((p&LEFT)?total-1:1))%total;
+     a.mediaClip=pos<movies?pos:-1;
+     a.shot=pos<movies?0:pos-movies;return;
+    }
+    if((p&CROSS) && a.mediaClip>=0){
+     a.clip=a.mediaClip;a.qrIndex=0;a.videoMessage="";a.playing=true;a.videoReady=false;a.videoBytes=0;return;
+    }
     if(p&CROSS)p=SQUARE;
    }else{
-    if(p&LEFT){if(a.detailFocus>(downloads?0:1))--a.detailFocus;return;}
-    if(p&RIGHT){if(a.detailFocus<2)++a.detailFocus;return;}
-    if((p&DOWN) && !a.showInfo && gallerySize(a,game) &&
-       a.descriptionLine+4>=descriptionLines(gameAt(game).about)){a.shotsFocus=true;return;}
+    if(p&LEFT){if(a.detailFocus==1)a.detailFocus=2;else if(downloads)a.detailFocus=0;return;}
+    if(p&RIGHT){a.detailFocus=a.detailFocus?1:2;return;}
+    if((p&DOWN) && !a.showInfo && (movies || shots)){
+     a.shotsFocus=true;a.mediaClip=movies?0:-1;a.shot=0;return;
+    }
     if(p&CROSS){
-     if(a.detailFocus==1)p=R2;
+     if(a.detailFocus==1){
+      if(movies || shots)a.showInfo=!a.showInfo;
+      else {a.clip=0;a.qrIndex=0;}
+      return;
+     }
      if(a.detailFocus==2)p=R3;
     }
    }
@@ -383,7 +408,7 @@ static void input(App& a,uint32_t buttons) {
   }
   if(p&LEFT || p&RIGHT || p&CROSS){
    if(a.settingsRow==0){a.grid=!a.grid;a.viewDirty=true;}
-   if(a.settingsRow==1){a.sort=(a.sort+(p&LEFT?4:1))%5;a.settingsDirty=true;rebuildResults(a);}
+   if(a.settingsRow==1){a.sort=(a.sort+(p&LEFT?5:1))%6;a.settingsDirty=true;rebuildResults(a);}
    if(a.settingsRow==2){a.backgroundDownload=!a.backgroundDownload;a.settingsDirty=true;}
    if(a.settingsRow==3 && p&CROSS)a.cleanupConfirm=true;
    if(a.settingsRow==6 && (p&CROSS)){a.sources.page=1;a.sources.row=0;a.sources.message[0]=0;return;}
@@ -393,12 +418,16 @@ static void input(App& a,uint32_t buttons) {
    }
   }return;
  }
- if(!a.confirm && !a.search && !a.filters && !a.details && !a.diagnostics){
+ if(!a.confirm && (!a.search || a.sidebar) && !a.filters && !a.details && !a.diagnostics){
   if(p&L2){if(!a.sidebar)a.nav=tab;a.sidebar=!a.sidebar;return;}
   if(a.sidebar){
    if(p&LEFT)a.nav=order[(position[a.nav]+6)%7];if(p&RIGHT)a.nav=order[(position[a.nav]+1)%7];
    if(p&CIRCLE){a.sidebar=false;return;}
    if(p&(CROSS|DOWN)){
+    if(a.search){
+     if(a.nav==6){a.sidebar=false;return;}
+     closeSearch(a);
+    }
     if(a.nav==6){
      a.sidebar=a.discover=a.settings=a.queue=false;
      startSearch(a);return;
@@ -406,7 +435,7 @@ static void input(App& a,uint32_t buttons) {
     a.heroFocus=0;
     if(a.nav==5){a.shelf=-1;a.card=0;a.elapsed=0;a.genre=a.region=a.availability=0;a.query[0]=0;}
     if(a.nav==3){a.rescan=true;a.genre=a.region=0;a.query[0]=0;}
-    a.discover=a.nav==5;a.queue=a.nav==2;a.settings=a.nav==4;a.favoritesOnly=a.nav==1;a.installedOnly=a.nav==3;if(!a.queue && !a.settings)rebuildResults(a);a.sidebar=false;}return;
+    a.discover=a.nav==5;a.queue=a.nav==2;a.settings=a.nav==4;a.favoritesOnly=a.nav==1;a.installedOnly=a.nav==3;if(a.nav==0)a.restoreFilters();if(!a.queue && !a.settings)rebuildResults(a);a.sidebar=false;}return;
   }
   if(!a.queue && !a.discover && p&R2){a.grid=!a.grid;a.viewDirty=true;return;}
  }
@@ -418,9 +447,12 @@ static void input(App& a,uint32_t buttons) {
   return;
  }
  if(a.search) {
+  if((p&(L2|CIRCLE)) || ((p&UP) && (a.inResults?a.selected==0:a.key<10))){
+   a.sidebar=true;a.nav=6;return;
+  }
   if(p&R2){a.systemKeys=true;a.keyboardError=false;return;}
   int n=(int)strlen(a.query);
-  if(p&CIRCLE){closeSearch(a);return;}
+
   if(!a.count)a.inResults=false;
   if(a.inResults){
    if(p&RIGHT){a.inResults=false;return;}
@@ -434,15 +466,15 @@ static void input(App& a,uint32_t buttons) {
   if(p&LEFT)a.key=(a.key+39)%40;if(p&RIGHT)a.key=(a.key+1)%40;
   if(p&UP)a.key=(a.key+30)%40;if(p&DOWN)a.key=(a.key+10)%40;
   n=(int)strlen(a.query);
-  if(p&CROSS){if(a.key==39){if(a.count)a.inResults=true;else closeSearch(a);return;}if(n<48){a.query[n]=KEYS[a.key];a.query[n+1]=0;rebuildResults(a);}}
+  if(p&CROSS){if(a.key==39){if(a.count)a.inResults=true;else {a.sidebar=true;a.nav=6;}return;}if(n<48){a.query[n]=KEYS[a.key];a.query[n+1]=0;rebuildResults(a);}}
   return;
  }
  if(a.filters) {
   if(p&CIRCLE || p&TRIANGLE){a.filters=false;return;}
   if(p&UP)a.filterRow=(a.filterRow+4)%5;if(p&DOWN)a.filterRow=(a.filterRow+1)%5;
   int delta=(p&LEFT)?-1:((p&RIGHT || p&CROSS)?1:0);
-  if(delta && a.filterRow==4){a.favoritesOnly=!a.favoritesOnly;rebuildResults(a);return;}
-  if(delta){int* v=a.filterRow==0?&a.genre:a.filterRow==1?&a.region:a.filterRow==2?&a.availability:&a.sort;int n=a.filterRow==0?12:a.filterRow==1?6:a.filterRow==2?2:5;*v=(*v+delta+n)%n;if(a.filterRow==3)a.settingsDirty=true;rebuildResults(a);}return;
+  if(delta && a.filterRow==4){a.favoritesOnly=!a.favoritesOnly;a.rememberFilters();rebuildResults(a);return;}
+  if(delta){int* v=a.filterRow==0?&a.genre:a.filterRow==1?&a.region:a.filterRow==2?&a.availability:&a.sort;int n=a.filterRow==0?12:a.filterRow==1?6:a.filterRow==2?2:6;*v=(*v+delta+n)%n;a.rememberFilters();rebuildResults(a);}return;
  }
  if(a.queue) {
   if(p&CIRCLE){a.queue=false;return;}
@@ -472,7 +504,7 @@ static void input(App& a,uint32_t buttons) {
  if(a.details && a.count && gallerySize(a,selectedGame(a))){
 
   int n=gallerySize(a,selectedGame(a));
-  if((p&L2) && !a.fullscreen){a.showInfo=!a.showInfo;return;}
+  if((p&L2) && !a.fullscreen){a.showInfo=!a.showInfo;a.shotsFocus=false;return;}
   if(p&SQUARE){a.showInfo=false;a.fullscreen=!a.fullscreen;return;}
   if(p&(LEFT|RIGHT)){a.showInfo=false;a.shot=(a.shot+((p&LEFT)?n-1:1))%n;return;}
   if(a.fullscreen){if(p&CIRCLE)a.fullscreen=false;return;}
@@ -500,18 +532,18 @@ static void input(App& a,uint32_t buttons) {
   }
   return;
  }
- if(a.discover && (p&(SQUARE|TRIANGLE))){a.discover=false;rebuildResults(a);}
+ if(a.discover && (p&(SQUARE|TRIANGLE))){a.discover=false;a.restoreFilters();rebuildResults(a);}
  if(p&SQUARE){startSearch(a);return;}
  if(p&TRIANGLE){a.filters=true;return;}
  if(a.discover){
   if(a.shelf<0){
-   if((p&RIGHT) && a.heroFocus<2){++a.heroFocus;return;}
-   if((p&LEFT) && a.heroFocus>0){--a.heroFocus;return;}
+   if(p&RIGHT){if(a.heroFocus<2)++a.heroFocus;a.slideFade=0;return;}
+   if(p&LEFT){if(a.heroFocus>0)--a.heroFocus;a.slideFade=0;return;}
    if(a.heroFocus==1 && (p&CROSS)){
     int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoritesDirty=true;return;
    }
    if(a.heroFocus==2 && (p&UP) && a.slide>0)p=L1;
-   if(a.heroFocus==2 && (p&DOWN) && a.slide+1<SLIDES)p=R1;
+   if(a.heroFocus==2 && (p&DOWN))p=R1;
   }
   a.rowOffset*=1-ease;
   int old=a.shelf;
@@ -527,7 +559,7 @@ static void input(App& a,uint32_t buttons) {
     a.elapsed+=a.frameUs>250000?250000:a.frameUs;
     if(a.elapsed>=App::slideDuration){a.elapsed-=App::slideDuration;a.slide=(a.slide+1)%SLIDES;}
    }
-   if(prior!=a.slide){a.slideFade=1;}
+   if(prior!=a.slide){a.slideFade=a.heroFocus==2?0:1;}
    else if(a.slideFade){
     a.slideFade+=a.frameUs>65000?65000:a.frameUs;
     if(a.slideFade>=430000)a.slideFade=0;
@@ -698,6 +730,15 @@ static void page(uint32_t* pixels,const App& a) {
   }
   memcpy(fb,wash,sizeof(wash));
  }
+ if(a.details && !a.confirm && !a.queue && a.clip<0 && a.bannerGame>=0 && a.bannerGame==selectedGame(a)){
+  for(int y=0;y<App::bannerH;++y){
+   int edge=y<100?150-y*3/2:y>310?(y-310)*255/110:0;
+   for(int x=0;x<App::bannerW;++x){
+    int shade=x<440?255-x*200/440:55;
+    fb[y*WIDTH+340+x]=blendGlass(a.banner[y*App::bannerW+x],BG,shade>edge?shade:edge);
+   }
+  }
+ }
  // Compact masthead leaves the artwork as the main visual focus.
  for(int yy=0;yy<LOGO_H;++yy)for(int xx=0;xx<LOGO_W;++xx){uint32_t src=LOGO_PIXELS[yy*LOGO_W+xx];unsigned alpha=src>>24;int at=(yy+25)*WIDTH+xx+48;uint32_t back=fb[at],out=0xff000000u;for(int shift=0;shift<24;shift+=8)out|=((((src>>shift)&255)*alpha+((back>>shift)&255)*(255-alpha))/255)<<shift;fb[at]=out;}
  text(108,36,"Overdrive Store");
@@ -747,7 +788,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.19"),131,"PS4    v0.9.19",MUTED);
+   text(1228-textWidth("PS4    v0.9.20"),131,"PS4    v0.9.20",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);
@@ -779,7 +820,7 @@ static void page(uint32_t* pixels,const App& a) {
   int start=a.selected/6*6;
   for(int i=start;i<a.count && i<start+6;++i){
    int y=207+(i-start)*72,id=a.matches[i];
-   if(a.inResults && i==a.selected)glass(40,y,464,69,16,true);
+   if(!a.sidebar && a.inResults && i==a.selected)glass(40,y,464,69,16,true);
    if(coverPixels(a,id))artwork(a,id,52,y+4,46,61);
    else{
     rect(52,y+4,46,61,rgb(32,41,54),9);
@@ -796,7 +837,7 @@ static void page(uint32_t* pixels,const App& a) {
   text(599,151,*query?query:"Game title or CUSA ID",*query?WHITE:MUTED);
   for(int i=0;i<40;++i){
    int x=542+(i%10)*70,y=245+(i/10)*75;
-   bool focus=!a.inResults && i==a.key;
+   bool focus=!a.sidebar && !a.inResults && i==a.key;
    keycap(x,y,59,61,focus);
    char c[2]={KEYS[i],0};
    if(i==36){
@@ -806,7 +847,7 @@ static void page(uint32_t* pixels,const App& a) {
   }
   text(542,562,a.inResults?"Right to edit search":"Left from the first column to select results",MUTED);
   text(542,601,a.keyboardError?"PS4 keyboard unavailable":"R2   PS4 keyboard",MUTED);
-  footer=a.inResults?"X View game    O Done":"X Type    [] Delete    /\\ Clear    O Done";
+  footer=a.inResults?"X View game    O Menu":"X Type    [] Delete    /\\ Clear    O Menu";
  } else if(a.filters) {
   text(48,177,"Filter library",WHITE,2);
   const char* vals[]={GENRES[a.genre],REGIONS[a.region],a.availability?"Downloadable":"All entries",SORTS[a.sort],a.favoritesOnly?"Favorites only":"All games"};
@@ -945,7 +986,8 @@ static void page(uint32_t* pixels,const App& a) {
    footer=state==READY || state==FAILED || state==CANCELLED || state==PAUSED?
     "X Install / Retry    O Back    OPTIONS More":"O Back    OPTIONS More";
   }
-  else if(a.details)footer=a.shotsFocus?"X Enlarge    O Buttons":"X Select    O Back    OPTIONS More";
+  else if(a.details)footer=a.shotsFocus?(a.mediaClip>=0?"X Play trailer    O Buttons":"X Enlarge    O Buttons"):"X Select    L1/R1 Description    O Back    OPTIONS More";
+  else if(a.discover && a.shelf<0 && a.heroFocus==2)footer="Up/Down Featured    X View game    O Menu";
   else if(a.discover && a.shelf<0 && a.heroFocus==1)footer="X Toggle favorite    O Menu    OPTIONS More";
   else footer=a.discover && a.shelf>=0?"X View game    O Top    OPTIONS More":"X View game    O Menu    OPTIONS More";
  }

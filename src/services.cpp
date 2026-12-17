@@ -118,7 +118,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.19 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.20 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -769,7 +769,17 @@ void servicesTick(App& a){
   if(f){char id[64];while(fgets(id,sizeof(id),f)){id[strcspn(id,"\r\n")]=0;
    for(int i=0;i<catalogCount();++i)if(strcmp(gameAt(i).id,id)==0)a.favorites[i]=true;}fclose(f);}
   a.grid=true;FILE* view=fopen("/data/overdrive-ps4/view.txt","r");if(view){int mode=fgetc(view);if(mode=='0' || mode=='1')a.grid=mode=='1';fclose(view);}
-  FILE* settings=fopen("/data/overdrive-ps4/settings.txt","r");if(settings){int sort=0,bg=0;int fields=fscanf(settings,"%d %d",&sort,&bg);if(fields>=1 && sort>=0 && sort<5)a.sort=sort;if(fields==2 && (bg==0 || bg==1))a.backgroundDownload=bg==1;fclose(settings);}
+  FILE* settings=fopen("/data/overdrive-ps4/settings.txt","r");if(settings){
+   int sort,bg,g,r,av,fav;
+   int fields=fscanf(settings,"%d %d %d %d %d %d",&sort,&bg,&g,&r,&av,&fav);
+   fclose(settings);
+   if(fields>=1 && unsigned(sort)<6)a.sort=sort;
+   if(fields>=2 && unsigned(bg)<2)a.backgroundDownload=bg==1;
+   if(fields==6 && unsigned(g)<12 && unsigned(r)<6 && unsigned(av)<2 && unsigned(fav)<2){
+    a.savedGenre=g;a.savedRegion=r;a.savedAvailability=av;a.savedFavorites=fav;
+    if(!a.discover)a.restoreFilters();
+   }
+  }
   rebuildResults(a);favoritesLoaded=true;
  }
  if(a.favoritesDirty){
@@ -780,7 +790,7 @@ void servicesTick(App& a){
   if(!ok){lock();snprintf(serviceStatus,sizeof(serviceStatus),"Could not save favorites to disk");unlock();}
  }
  if(a.settingsDirty){
-  bool ok=false;FILE* f=fopen("/data/overdrive-ps4/settings.tmp","w");if(f){ok=fprintf(f,"%d %d\n",a.sort,a.backgroundDownload?1:0)>0;if(fclose(f)!=0)ok=false;if(ok)ok=rename("/data/overdrive-ps4/settings.tmp","/data/overdrive-ps4/settings.txt")==0;}
+  bool ok=false;FILE* f=fopen("/data/overdrive-ps4/settings.tmp","w");if(f){ok=fprintf(f,"%d %d %d %d %d %d\n",a.sort,int(a.backgroundDownload),a.savedGenre,a.savedRegion,a.savedAvailability,int(a.savedFavorites))>0;if(fclose(f)!=0)ok=false;if(ok)ok=rename("/data/overdrive-ps4/settings.tmp","/data/overdrive-ps4/settings.txt")==0;}
   a.settingsDirty=false;if(!ok){lock();snprintf(serviceStatus,sizeof(serviceStatus),"Could not save settings");unlock();}
  }
  if(a.viewDirty){

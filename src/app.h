@@ -74,7 +74,16 @@ struct App {
  bool discover=false; bool grid=false, viewDirty=false, sidebar=false; int nav=0;
  int tileIds[12]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; bool tileReady[12]={};
  uint32_t tiles[12][COVER_W*COVER_H]={};
- int sort=0;
+ int sort=5;
+ int savedGenre=0,savedRegion=0,savedAvailability=0;
+ bool savedFavorites=false;
+ int mediaClip=-1;
+ void restoreFilters(){
+  genre=savedGenre;region=savedRegion;availability=savedAvailability;favoritesOnly=savedFavorites;
+ }
+ void rememberFilters(){
+  savedGenre=genre;savedRegion=region;savedAvailability=availability;savedFavorites=favoritesOnly;settingsDirty=true;
+ }
  int genre=0, region=0, availability=0, filterRow=0, key=0, jobSelected=0;
  char query[49]={}, notice[160]={};
  uint32_t buttons=0, previous=0; unsigned presses=0;

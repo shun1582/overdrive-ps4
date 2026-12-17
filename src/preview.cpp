@@ -15,6 +15,13 @@ static void press(App& a,uint32_t b){update(a,b);update(a,0);}
 static void tests(){
  static App a;update(a,0);assert(a.count==catalogCount());
  static App demo;demo.discover=true;
+ update(demo,0);assert(!demo.sidebar && demo.heroFocus==0 && demo.shelf==-1);
+ assert(demo.matches[0]==selectedGame(demo));
+ press(demo,TRIANGLE);demo.filterRow=2;press(demo,CROSS);assert(demo.settingsDirty && demo.savedAvailability==1);
+ press(demo,CIRCLE);press(demo,L2);demo.nav=5;press(demo,CROSS);assert(demo.count && !demo.availability);
+ press(demo,L2);demo.nav=0;press(demo,CROSS);assert(demo.availability==1);
+ press(demo,TRIANGLE);press(demo,CROSS);press(demo,CIRCLE);assert(!demo.savedAvailability);
+ press(demo,L2);demo.nav=5;press(demo,CROSS);
  beginTour(demo,false);
  for(int i=0;i<110;++i){demo.frameUs=100000;update(demo,0);}
  assert(demo.tour.step==4);
@@ -33,7 +40,7 @@ static void tests(){
  for(int k=4;k<n;k++)dropStill(demo,game,k);
  assert(!demo.fullscreen && !gallerySize(demo,game) && gallerySlot(demo,game,0)<0);
 
- press(a,CROSS);press(a,DOWN);assert(a.descriptionLine==1);
+ assert(a.sort==5);a.sort=0;rebuildResults(a);press(a,CROSS);press(a,R1);assert(a.descriptionLine>0);
  press(a,R1);assert(a.descriptionLine>1);
  for(int k=0;k<100;++k)press(a,R1);
  int last=a.descriptionLine;press(a,DOWN);assert(last==a.descriptionLine);
@@ -59,7 +66,7 @@ static void tests(){
  f=tmpfile();assert(f);fputs("OD1 10 1\nCUSA09386\n",f);rewind(f);
  assert(!readLibrary(f,ids,space) && space==30000000000LL);fclose(f);
  press(a,UP);assert(a.toolbar==0);press(a,UP);assert(a.sidebar);press(a,CIRCLE);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
- press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);press(a,CIRCLE);assert(!a.details);
+ press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);if(a.shotsFocus)press(a,UP);press(a,CIRCLE);assert(!a.details);
  strcpy(a.query,"cUsA09267");rebuildResults(a);assert(a.count==1);assert(strcmp(gameAt(selectedGame(a)).id,"CUSA09267")==0);
  bool source=*gameAt(selectedGame(a)).url;
  a.availability=1;rebuildResults(a);assert(a.count==(source?1:0));
@@ -67,7 +74,7 @@ static void tests(){
  a.region=0;a.query[0]=0;rebuildResults(a);int available=0;for(int i=0;i<catalogCount();++i)available+=*gameAt(i).url!=0;
  assert(a.count==available);
  press(a,SQUARE);assert(a.search);a.key=0;press(a,CROSS);assert(strcmp(a.query,"A")==0);press(a,SQUARE);assert(!*a.query);
- a.key=39;press(a,CROSS);if(a.search)press(a,CIRCLE);assert(!a.search);
+ a.key=39;press(a,CROSS);if(a.search){press(a,CIRCLE);assert(a.sidebar);press(a,LEFT);press(a,CROSS);}assert(!a.search);
  if(source){strcpy(a.query,"CUSA09267");rebuildResults(a);press(a,CROSS);press(a,CROSS);assert(a.confirm && a.action==NO_ACTION);
  press(a,CIRCLE);assert(!a.confirm && a.action==NO_ACTION);press(a,CROSS);press(a,CROSS);assert(a.action==ADD_DOWNLOAD && a.queue);
  int g=a.actionGame;a.action=NO_ACTION;a.jobs[0].game=g;a.jobs[0].state=READY;a.jobSelected=0;press(a,CROSS);assert(a.confirm);press(a,CROSS);assert(a.action==INSTALL_PACKAGE);
@@ -97,7 +104,7 @@ static void tests(){
  press(a,CIRCLE);assert(!a.filters);
  a.sort=0;rebuildResults(a);int old=selectedGame(a);press(a,R2);assert(a.grid && a.viewDirty && selectedGame(a)==old);
  press(a,RIGHT);assert(a.selected==1);press(a,R1);assert(a.selected==7);
- press(a,L2);a.nav=0;press(a,RIGHT);assert(a.nav==6);press(a,CROSS);assert(a.search && !a.sidebar);press(a,CIRCLE);
+ press(a,L2);a.nav=0;press(a,RIGHT);assert(a.nav==6);press(a,CROSS);assert(a.search && !a.sidebar);a.key=0;press(a,UP);assert(a.sidebar && a.nav==6);press(a,LEFT);press(a,CROSS);
  press(a,L2);assert(a.sidebar);a.nav=1;press(a,CROSS);assert(!a.sidebar && a.favoritesOnly && a.count==0);
  press(a,L2);a.nav=0;press(a,CROSS);assert(!a.favoritesOnly && a.count==catalogCount());
  press(a,L2);a.nav=2;press(a,CROSS);assert(a.queue);press(a,CIRCLE);assert(!a.queue);
@@ -122,7 +129,7 @@ static void tests(){
  assert(a.count==2);for(int i=0;i<a.count;++i)assert(a.installed[a.matches[i]]);
  press(a,L2);a.nav=4;press(a,CROSS);assert(a.settings && !a.sidebar);
  a.settingsRow=0;bool oldView=a.grid;press(a,CROSS);assert(a.grid!=oldView && a.viewDirty);
- a.settingsRow=1;int oldSort=a.sort;press(a,RIGHT);assert(a.sort==(oldSort+1)%5 && a.settingsDirty);
+ a.settingsRow=1;int oldSort=a.sort;press(a,RIGHT);assert(a.sort==(oldSort+1)%6 && a.settingsDirty);
  a.settingsRow=2;a.backgroundDownload=false;press(a,CROSS);assert(a.backgroundDownload && a.settingsDirty);
  a.settingsRow=6;press(a,CROSS);assert(a.sources.page==1);
  press(a,DOWN);press(a,CROSS);assert(a.sources.page==2);press(a,CROSS);assert(a.sources.request==SRC_IMPORT);
@@ -175,8 +182,9 @@ static void tests(){
  press(a,CIRCLE);assert(a.clip==-1 && a.details && !a.shot);
  press(a,RIGHT);assert(a.detailFocus>0);
  for(int i=0;i<100 && !a.shotsFocus;++i)press(a,DOWN);assert(a.shotsFocus);
+ assert(a.mediaClip==0);press(a,CROSS);assert(a.playing);press(a,CIRCLE);press(a,CIRCLE);
  press(a,LEFT);assert(a.shot==shotCount(first)-1);press(a,RIGHT);assert(!a.shot);
- press(a,RIGHT);assert(a.shot==1);
+ for(int k=0;k<4 && a.mediaClip>=0;k++)press(a,RIGHT);assert(a.mediaClip==-1);press(a,RIGHT);assert(a.shot==1);
  press(a,CROSS);assert(a.fullscreen);press(a,CIRCLE);assert(!a.fullscreen && a.details);press(a,UP);press(a,CIRCLE);
  a.elapsed=App::slideDuration-1;update(a,0);assert(selectedGame(a)!=first && a.slideFade);
  for(int i=0;i<35;++i)update(a,0);
@@ -202,6 +210,7 @@ static void tests(){
   snprintf(file,sizeof(file),"%s-2.mp4",gameAt(blank).id);
   indexLocalMedia("/test",file);assert(!strncmp(movieId(blank*3),"/test/",6));
  }
+ press(a,RIGHT);press(a,RIGHT);press(a,DOWN);assert(a.heroFocus==2 && a.slide==1 && !a.slideFade);press(a,UP);press(a,LEFT);press(a,LEFT);assert(selectedGame(a)==first);
  bool saved=a.favorites[first];press(a,RIGHT);press(a,CROSS);assert(a.favorites[first]!=saved && !a.details);
  press(a,LEFT);press(a,CROSS);assert(a.details);press(a,CIRCLE);
  press(a,DOWN);assert(a.shelf==0 && selectedGame(a)==discoveryTile(a,0));
@@ -211,7 +220,7 @@ static void tests(){
  press(a,UP);assert(a.sidebar);press(a,RIGHT);press(a,DOWN);assert(!a.discover);
  press(a,SQUARE);a.key=0;press(a,CROSS);assert(a.count);press(a,LEFT);assert(a.inResults);
  press(a,CROSS);assert(a.details);press(a,CIRCLE);assert(a.search && a.inResults);
- press(a,RIGHT);assert(!a.inResults);press(a,CIRCLE);assert(!*a.query && a.count==catalogCount());
+ press(a,RIGHT);assert(!a.inResults);press(a,CIRCLE);assert(a.sidebar && a.search);press(a,LEFT);press(a,CROSS);assert(!*a.query && a.count==catalogCount());
  press(a,OPTIONS);assert(a.actionsOpen);press(a,CIRCLE);assert(!a.actionsOpen);
  press(a,OPTIONS);for(int i=0;i<8;++i)press(a,DOWN);press(a,CROSS);assert(a.exitRequested);
  unsigned char h[0x70]={0x7f,'C','N','T'};memcpy(h+0x47,"CUSA09267",9);
@@ -253,6 +262,10 @@ int main(int argc,char** argv){
   a.discover=true;a.elapsed=3450000;a.shelf=!strcmp(page,"discover")?-1:!strcmp(page,"studio")?11:0;
   if(a.shelf<0){a.bannerGame=selectedGame(a);if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;}
   for(int i=0;i<12;++i){int id=discoveryTile(a,i);if(id>=0){a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}}
+ }
+ if(!strcmp(page,"media")){
+  a.discover=true;press(a,CROSS);press(a,DOWN);a.bannerGame=selectedGame(a);
+  if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
  }
  if(!strcmp(page,"feature")){
   a.discover=true;a.shelf=-1;a.slide=5;a.elapsed=3100000;a.bannerGame=selectedGame(a);
