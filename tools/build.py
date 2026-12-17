@@ -43,7 +43,7 @@ def main():
         binary = BUILD / 'preview'
         run(['clang++', *flags, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
              'src/app.cpp', 'src/preview.cpp', 'src/image_decode.cpp', '-o', binary])
-        for page in ('library', 'diagnostics', 'details', 'search', 'filters', 'queue', 'confirm', 'grid', 'sidebar', 'settings', 'cleanup', 'installed', 'background','discover','scroll','history','shelves','studio','account','login','password','gallery','fullscreen','trailers','feature','ftp','fallback','controls','tour1','tour2','tour3','tour4','tour8','tour16','complete','sources','manage','import','guide7','guide8','guide5','guide6','guide9'):
+        for page in ('library', 'actions', 'diagnostics', 'details', 'search', 'filters', 'queue', 'confirm', 'grid', 'sidebar', 'settings', 'cleanup', 'installed', 'background','discover','scroll','history','shelves','studio','account','login','password','gallery','fullscreen','trailers','feature','ftp','fallback','controls','tour1','tour2','tour3','tour4','tour8','tour16','complete','sources','manage','import','guide7','guide8','guide5','guide6','guide9'):
             run([binary, DIST / f'{page}.ppm', page])
         return
     zig = Path(os.environ.get('ZIG', ROOT / 'vendor/zig/zig'))
@@ -92,7 +92,7 @@ def main():
     if sfo.exists():
         sfo.unlink()  # Only this generated build output is replaced.
     run([pkgtool, 'sfo_new', sfo])
-    version = '00.04' if diagnostic else '00.42'
+    version = '00.04' if diagnostic else '00.44'
     entries = {
         'APP_TYPE': ('Integer', 4, '1'), 'APP_VER': ('Utf8', 8, version),
         'ATTRIBUTE': ('Integer', 4, '0'), 'CATEGORY': ('Utf8', 4, 'gd'),
