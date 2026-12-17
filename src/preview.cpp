@@ -18,7 +18,7 @@ static void tests(){
  beginTour(demo,false);
  for(int i=0;i<110;++i){demo.frameUs=100000;update(demo,0);}
  assert(demo.tour.step==4);
- for(unsigned key:{DOWN,CROSS,CROSS,L2,RIGHT,CROSS,SQUARE,CROSS,TRIANGLE,CROSS,CROSS,CROSS,CROSS})press(demo,key);
+ for(unsigned key:{DOWN,CROSS,CROSS,UP,RIGHT,CROSS,SQUARE,CROSS,TRIANGLE,CROSS,CROSS,CROSS,CROSS})press(demo,key);
  assert(!demo.tour.step && demo.tour.save && demo.discover && demo.action==NO_ACTION);
  assert(demo.sources.page==1 && demo.sources.first);press(demo,CIRCLE);
  press(demo,L2);demo.nav=4;press(demo,CROSS);demo.settingsRow=4;press(demo,DOWN);press(demo,CROSS);
@@ -37,7 +37,7 @@ static void tests(){
  press(a,R1);assert(a.descriptionLine>1);
  for(int k=0;k<100;++k)press(a,R1);
  int last=a.descriptionLine;press(a,DOWN);assert(last==a.descriptionLine);
- press(a,CIRCLE);press(a,CROSS);assert(a.descriptionLine==0);press(a,CIRCLE);
+ if(a.shotsFocus)press(a,UP);press(a,CIRCLE);press(a,CROSS);assert(a.descriptionLine==0);press(a,CIRCLE);
  FILE* f=tmpfile();assert(f);
  fputs("OD1 30000000000 1\nCUSA09386\nEND\n",f);rewind(f);
  bool ids[MAX_GAMES]={};int64_t space=0;
@@ -58,7 +58,7 @@ static void tests(){
  assert(slow>62 && slow-probe.focusRow<1 && probe.focusRow-slow<1);
  f=tmpfile();assert(f);fputs("OD1 10 1\nCUSA09386\n",f);rewind(f);
  assert(!readLibrary(f,ids,space) && space==30000000000LL);fclose(f);
- press(a,UP);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
+ press(a,UP);assert(a.toolbar==0);press(a,UP);assert(a.sidebar);press(a,CIRCLE);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
  press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);press(a,CIRCLE);assert(!a.details);
  strcpy(a.query,"cUsA09267");rebuildResults(a);assert(a.count==1);assert(strcmp(gameAt(selectedGame(a)).id,"CUSA09267")==0);
  bool source=*gameAt(selectedGame(a)).url;
@@ -67,7 +67,7 @@ static void tests(){
  a.region=0;a.query[0]=0;rebuildResults(a);int available=0;for(int i=0;i<catalogCount();++i)available+=*gameAt(i).url!=0;
  assert(a.count==available);
  press(a,SQUARE);assert(a.search);a.key=0;press(a,CROSS);assert(strcmp(a.query,"A")==0);press(a,SQUARE);assert(!*a.query);
- a.key=39;press(a,CROSS);assert(!a.search);
+ a.key=39;press(a,CROSS);if(a.search)press(a,CIRCLE);assert(!a.search);
  if(source){strcpy(a.query,"CUSA09267");rebuildResults(a);press(a,CROSS);press(a,CROSS);assert(a.confirm && a.action==NO_ACTION);
  press(a,CIRCLE);assert(!a.confirm && a.action==NO_ACTION);press(a,CROSS);press(a,CROSS);assert(a.action==ADD_DOWNLOAD && a.queue);
  int g=a.actionGame;a.action=NO_ACTION;a.jobs[0].game=g;a.jobs[0].state=READY;a.jobSelected=0;press(a,CROSS);assert(a.confirm);press(a,CROSS);assert(a.action==INSTALL_PACKAGE);
@@ -173,13 +173,15 @@ static void tests(){
  press(a,UP);press(a,UP);press(a,CROSS);assert(!a.playing);
  press(a,RIGHT);assert(a.qrIndex==1);press(a,LEFT);assert(!a.qrIndex);
  press(a,CIRCLE);assert(a.clip==-1 && a.details && !a.shot);
+ press(a,RIGHT);assert(a.detailFocus>0);
+ for(int i=0;i<100 && !a.shotsFocus;++i)press(a,DOWN);assert(a.shotsFocus);
  press(a,LEFT);assert(a.shot==shotCount(first)-1);press(a,RIGHT);assert(!a.shot);
  press(a,RIGHT);assert(a.shot==1);
- press(a,SQUARE);assert(a.fullscreen);press(a,CIRCLE);assert(!a.fullscreen && a.details);press(a,CIRCLE);
+ press(a,CROSS);assert(a.fullscreen);press(a,CIRCLE);assert(!a.fullscreen && a.details);press(a,UP);press(a,CIRCLE);
  a.elapsed=App::slideDuration-1;update(a,0);assert(selectedGame(a)!=first && a.slideFade);
  for(int i=0;i<35;++i)update(a,0);
  assert(!a.slideFade);
- for(int i=1;i<12;++i){(void)bundled(gameAt(selectedGame(a)).id,true,a.banner);press(a,RIGHT);}
+ for(int i=1;i<12;++i){(void)bundled(gameAt(selectedGame(a)).id,true,a.banner);press(a,R1);}
  assert(selectedGame(a)==first);
  // One ready poster must be visible without waiting for the other four.
  static uint32_t check[WIDTH*HEIGHT];
@@ -200,11 +202,18 @@ static void tests(){
   snprintf(file,sizeof(file),"%s-2.mp4",gameAt(blank).id);
   indexLocalMedia("/test",file);assert(!strncmp(movieId(blank*3),"/test/",6));
  }
+ bool saved=a.favorites[first];press(a,RIGHT);press(a,CROSS);assert(a.favorites[first]!=saved && !a.details);
+ press(a,LEFT);press(a,CROSS);assert(a.details);press(a,CIRCLE);
  press(a,DOWN);assert(a.shelf==0 && selectedGame(a)==discoveryTile(a,0));
  press(a,R1);assert(a.card==6);press(a,L1);assert(a.card==0);
  for(int n=0;n<25;++n){press(a,DOWN);assert(selectedGame(a)>=0 && selectedGame(a)<catalogCount());}
  press(a,CIRCLE);assert(a.shelf==-1);
- press(a,OPTIONS);assert(a.exitRequested);
+ press(a,UP);assert(a.sidebar);press(a,RIGHT);press(a,DOWN);assert(!a.discover);
+ press(a,SQUARE);a.key=0;press(a,CROSS);assert(a.count);press(a,LEFT);assert(a.inResults);
+ press(a,CROSS);assert(a.details);press(a,CIRCLE);assert(a.search && a.inResults);
+ press(a,RIGHT);assert(!a.inResults);press(a,CIRCLE);assert(!*a.query && a.count==catalogCount());
+ press(a,OPTIONS);assert(a.actionsOpen);press(a,CIRCLE);assert(!a.actionsOpen);
+ press(a,OPTIONS);for(int i=0;i<8;++i)press(a,DOWN);press(a,CROSS);assert(a.exitRequested);
  unsigned char h[0x70]={0x7f,'C','N','T'};memcpy(h+0x47,"CUSA09267",9);
  assert(validPackageHeader(h,sizeof(h),"CUSA09267"));assert(!validPackageHeader(h,4,"CUSA09267"));
  assert(!validPackageHeader(h,sizeof(h),"CUSA00000"));h[0]='<';assert(!validPackageHeader(h,sizeof(h),"CUSA09267"));
@@ -250,6 +259,7 @@ int main(int argc,char** argv){
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
   for(int i=0;i<6;++i){int id=discoveryTile(a,i);a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}
  }
+ if(strcmp(page,"actions")==0)press(a,OPTIONS);
  if(strcmp(page,"grid")==0)a.grid=true;
  if(strcmp(page,"sidebar")==0){a.sidebar=true;a.nav=1;}
  if(strcmp(page,"diagnostics")==0)a.diagnostics=true;

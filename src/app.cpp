@@ -210,25 +210,115 @@ static void accountInput(App& a,unsigned p);
 static void eraseFields(App& a);
 #include "tour.h"
 static void sourceInput(App&,unsigned);
+struct Commands {
+ const char* label[8];
+ unsigned button[8];
+ int count=0;
+ void add(const char* name,unsigned key){label[count]=name;button[count++]=key;}
+};
+static Commands commands(const App& a){
+ Commands list{};
+ if(a.queue){
+  auto state=a.jobs[a.jobSelected].state;
+  if(state==PAUSED || state==QUEUED || state==DOWNLOADING)
+   list.add(state==PAUSED?"Resume":"Pause",TRIANGLE);
+  if(state==CHECKING || state==QUEUED || state==DOWNLOADING)list.add("Cancel download",SQUARE);
+  else if(state!=EMPTY && state!=INSTALLING && state!=SUBMITTED)list.add("Clear entry",SQUARE);
+ }else if(!a.settings){
+  if(a.count)list.add(a.favorites[selectedGame(a)]?"Remove favorite":"Add favorite",R3);
+  if(a.details && a.count){
+   list.add("Trailers",R2);
+   if(gallerySize(a,selectedGame(a))){
+    list.add("Open screenshot",SQUARE);
+    list.add(a.showInfo?"Screenshots":"Game information",L2);
+   }
+   list.add("Downloads",TRIANGLE);
+  }else{
+   list.add("Search",SQUARE);
+   list.add("Filters",TRIANGLE);
+   if(!a.discover)list.add(a.grid?"List view":"Grid view",R2);
+   if(a.installedOnly)list.add("Refresh",L3);
+  }
+ }
+ list.add("Exit Overdrive",OPTIONS);
+ return list;
+}
+static bool canOpenActions(const App& a){
+ return !a.tour.step && !a.search && !a.filters && !a.sidebar && !a.confirm &&
+  !a.sources.page && !a.accountMode && !a.cleanupConfirm && !a.diagnostics &&
+  !a.fullscreen && !a.playing && a.clip<0;
+}
+static void startSearch(App& a){
+ a.browseIndex=a.selected;
+ a.browseGenre=a.genre;a.browseRegion=a.region;a.browseAvailability=a.availability;
+ a.browseFavorites=a.favoritesOnly;a.browseInstalled=a.installedOnly;
+ a.favoritesOnly=a.installedOnly=false;
+ a.genre=a.region=a.availability=0;
+ a.search=true;a.inResults=false;a.query[0]=0;
+ rebuildResults(a);
+}
+static void closeSearch(App& a){
+ a.search=a.inResults=a.returnToSearch=false;a.query[0]=0;
+ a.genre=a.browseGenre;a.region=a.browseRegion;a.availability=a.browseAvailability;
+ a.favoritesOnly=a.browseFavorites;a.installedOnly=a.browseInstalled;
+ rebuildResults(a);
+ if(a.browseIndex<a.count)a.selected=a.browseIndex;
+}
 static void input(App& a,uint32_t buttons) {
  a.spin=(a.spin+a.frameUs)%900000;
  if(a.details && a.count && a.shot>=gallerySize(a,selectedGame(a)))a.shot=0;
- if(!a.details){a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
+ if(!a.details){a.detailFocus=0;a.shotsFocus=false;a.showInfo=false;a.descriptionLine=0;a.shot=0;a.fullscreen=false;}
  if(!a.initialized) rebuildResults(a);
  // Approximate exponential easing with a 36 ms time constant.
  float t=a.frameUs/36000.f;
  float ease=t>=4?1.f:1.f-1.f/(1.f+t+t*t*(0.5f+t/6.f));
  a.focusRow+=((a.selected%6)*65-a.focusRow)*ease;
- int tab=a.sidebar?a.nav:a.search?6:a.queue?2:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
+ int tab=a.sidebar?a.nav:a.queue?2:(a.search || a.returnToSearch)?6:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
  a.buttons=buttons;uint32_t p=buttons&~a.previous;a.previous=buttons;if(p)++a.presses;
  int sx=(int)a.stickX-128,sy=(int)a.stickY-128;uint32_t direction=0;
  if(a.connected){int ax=sx<0?-sx:sx,ay=sy<0?-sy:sy;if(ax>64 || ay>64)direction=ax>ay?(sx<0?LEFT:RIGHT):(sy<0?UP:DOWN);}
  if(direction!=a.stickDirection){a.stickDirection=direction;a.stickFrames=0;p|=direction;}
  else if(direction){++a.stickFrames;if(a.stickFrames>=24 && (a.stickFrames-24)%8==0)p|=direction;}
- if(p&OPTIONS){eraseFields(a);a.exitRequested=true;return;}
+ if(a.actionsOpen){
+  Commands list=commands(a);
+  if(a.queue && (a.jobs[a.jobSelected].game!=a.menuJob || int(a.jobs[a.jobSelected].state)!=a.menuState)){
+   a.actionsOpen=false;return;
+  }
+  if(a.actionRow>=list.count || (p&(CIRCLE|OPTIONS))){a.actionsOpen=false;return;}
+  if((p&UP) && a.actionRow>0)--a.actionRow;
+  if((p&DOWN) && a.actionRow+1<list.count)++a.actionRow;
+  if(!(p&CROSS))return;
+  a.actionsOpen=false;
+  p=list.button[a.actionRow];
+  if(p==OPTIONS){eraseFields(a);a.exitRequested=true;return;}
+ }else if((p&OPTIONS) && canOpenActions(a)){
+  a.toolbar=-1;
+  a.menuJob=a.jobs[a.jobSelected].game;
+  a.menuState=int(a.jobs[a.jobSelected].state);
+  a.actionsOpen=true;a.actionRow=0;return;
+ }
  if(a.tour.step){tourInput(a,p);return;}
  if(!a.playing && !a.accountMode && !a.fullscreen && !a.confirm)a.completedUs=a.completedUs>a.frameUs?a.completedUs-a.frameUs:0;
  if(a.details && a.count && !a.confirm && !a.queue && !a.fullscreen){
+  if(a.clip<0){
+   int game=selectedGame(a);
+   bool downloads=*gameAt(game).url;
+   if(!downloads && !a.detailFocus)a.detailFocus=1;
+   if(a.shotsFocus && (!gallerySize(a,game) || a.showInfo))a.shotsFocus=false;
+   if(a.shotsFocus){
+    if(p&(UP|CIRCLE)){a.shotsFocus=false;return;}
+    if(p&CROSS)p=SQUARE;
+   }else{
+    if(p&LEFT){if(a.detailFocus>(downloads?0:1))--a.detailFocus;return;}
+    if(p&RIGHT){if(a.detailFocus<2)++a.detailFocus;return;}
+    if((p&DOWN) && !a.showInfo && gallerySize(a,game) &&
+       a.descriptionLine+4>=descriptionLines(gameAt(game).about)){a.shotsFocus=true;return;}
+    if(p&CROSS){
+     if(a.detailFocus==1)p=R2;
+     if(a.detailFocus==2)p=R3;
+    }
+   }
+  }
   int id=selectedGame(a),n=movieCount(id)+1;
   if(a.clip>=0){
    if(a.playing){
@@ -258,6 +348,31 @@ static void input(App& a,uint32_t buttons) {
  }else {a.clip=-1;a.playing=false;}
  if(a.sources.page){sourceInput(a,p);return;}
  if(a.accountMode){accountInput(a,p);return;}
+ if(a.queue && a.returnToSearch && !a.confirm){
+  a.details=false;closeSearch(a);
+ }
+ if(canOpenActions(a) && !a.details){
+  if(!a.settings && !a.queue && !a.discover){
+   if(a.toolbar>=0){
+    if(p&LEFT)a.toolbar=0;
+    if(p&RIGHT)a.toolbar=1;
+    if(p&CROSS){
+     if(a.toolbar==0)a.filters=true;
+     else {a.grid=!a.grid;a.viewDirty=true;}
+     a.toolbar=-1;return;
+    }
+    if(!(p&(DOWN|UP|CIRCLE|L2|SQUARE|TRIANGLE)))return;
+    a.toolbar=-1;
+    if(p&DOWN)return;
+   }else if((p&UP) && a.selected<(a.grid?6:1)){
+    a.toolbar=0;return;
+   }
+  }
+  bool top=a.settings?a.settingsRow==0:a.queue?a.jobSelected==0:a.discover?a.shelf<0:a.selected<(a.grid?6:1);
+  if(((p&UP) && top && !(a.discover && a.heroFocus==2 && a.slide>0)) || ((p&CIRCLE) && !a.settings && !a.queue && (!a.discover || a.shelf<0))){
+   a.sidebar=true;a.nav=tab;return;
+  }
+ }
  if(a.settings && !a.sidebar && (!(p&L2) || a.cleanupConfirm)){
   if(a.cleanupConfirm){if(p&CIRCLE)a.cleanupConfirm=false;if(p&CROSS){a.action=CLEAN_PACKAGES;a.cleanupConfirm=false;}return;}
   if(p&CIRCLE){a.settings=false;return;}
@@ -281,10 +396,14 @@ static void input(App& a,uint32_t buttons) {
  if(!a.confirm && !a.search && !a.filters && !a.details && !a.diagnostics){
   if(p&L2){if(!a.sidebar)a.nav=tab;a.sidebar=!a.sidebar;return;}
   if(a.sidebar){
-   if(p&UP || p&LEFT)a.nav=order[(position[a.nav]+6)%7];if(p&DOWN || p&RIGHT)a.nav=order[(position[a.nav]+1)%7];
+   if(p&LEFT)a.nav=order[(position[a.nav]+6)%7];if(p&RIGHT)a.nav=order[(position[a.nav]+1)%7];
    if(p&CIRCLE){a.sidebar=false;return;}
-   if(p&CROSS){
-    if(a.nav==6){a.search=true;a.genre=a.region=a.availability=0;}
+   if(p&(CROSS|DOWN)){
+    if(a.nav==6){
+     a.sidebar=a.discover=a.settings=a.queue=false;
+     startSearch(a);return;
+    }
+    a.heroFocus=0;
     if(a.nav==5){a.shelf=-1;a.card=0;a.elapsed=0;a.genre=a.region=a.availability=0;a.query[0]=0;}
     if(a.nav==3){a.rescan=true;a.genre=a.region=0;a.query[0]=0;}
     a.discover=a.nav==5;a.queue=a.nav==2;a.settings=a.nav==4;a.favoritesOnly=a.nav==1;a.installedOnly=a.nav==3;if(!a.queue && !a.settings)rebuildResults(a);a.sidebar=false;}return;
@@ -295,19 +414,27 @@ static void input(App& a,uint32_t buttons) {
   int currentJob=jobFor(a,selectedGame(a));bool localInstall=currentJob>=0 && a.jobs[currentJob].state==READY;
   if(!localInstall && (p&LEFT || p&RIGHT)){a.backgroundDownload=!a.backgroundDownload;}
   if(p&CIRCLE)a.confirm=false;
-  if(p&CROSS){int g=selectedGame(a);int j=jobFor(a,g);a.action=(j>=0 && a.jobs[j].state==READY)?INSTALL_PACKAGE:a.backgroundDownload?ADD_BACKGROUND:ADD_DOWNLOAD;a.actionGame=g;a.confirm=false;a.queue=true;a.details=false;}
+  if(p&CROSS){int g=selectedGame(a);int j=jobFor(a,g);a.action=(j>=0 && a.jobs[j].state==READY)?INSTALL_PACKAGE:a.backgroundDownload?ADD_BACKGROUND:ADD_DOWNLOAD;a.actionGame=g;a.confirm=false;a.queue=true;a.details=false;if(a.returnToSearch)closeSearch(a);}
   return;
  }
  if(a.search) {
   if(p&R2){a.systemKeys=true;a.keyboardError=false;return;}
   int n=(int)strlen(a.query);
-  if(p&CIRCLE){a.search=false;return;}
+  if(p&CIRCLE){closeSearch(a);return;}
+  if(!a.count)a.inResults=false;
+  if(a.inResults){
+   if(p&RIGHT){a.inResults=false;return;}
+   if((p&UP) && a.selected>0)--a.selected;
+   if((p&DOWN) && a.selected+1<a.count)++a.selected;
+   if(p&CROSS){a.search=false;a.details=true;a.returnToSearch=true;return;}
+  }else if((p&LEFT) && a.key%10==0 && a.count){a.inResults=true;return;}
   if(p&TRIANGLE){a.query[0]=0;rebuildResults(a);}
   if(p&SQUARE && n){a.query[n-1]=0;rebuildResults(a);}
+  if(a.inResults)return;
   if(p&LEFT)a.key=(a.key+39)%40;if(p&RIGHT)a.key=(a.key+1)%40;
   if(p&UP)a.key=(a.key+30)%40;if(p&DOWN)a.key=(a.key+10)%40;
   n=(int)strlen(a.query);
-  if(p&CROSS){if(a.key==39){a.search=false;return;}if(n<48){a.query[n]=KEYS[a.key];a.query[n+1]=0;rebuildResults(a);}}
+  if(p&CROSS){if(a.key==39){if(a.count)a.inResults=true;else closeSearch(a);return;}if(n<48){a.query[n]=KEYS[a.key];a.query[n+1]=0;rebuildResults(a);}}
   return;
  }
  if(a.filters) {
@@ -332,7 +459,7 @@ static void input(App& a,uint32_t buttons) {
    // Restore the selected item even if it is outside the current filters.
    a.discover=false;a.genre=a.region=a.availability=0;a.favoritesOnly=false;a.installedOnly=false;a.query[0]=0;rebuildResults(a);
    for(int i=0;i<a.count;++i)if(a.matches[i]==j.game)a.selected=i;
-   a.queue=false;a.details=true;a.confirm=true;
+   a.queue=false;a.returnToSearch=false;a.details=true;a.confirm=true;
   }return;
  }
  if(a.diagnostics){if(p&CIRCLE)a.diagnostics=false;return;}
@@ -360,7 +487,11 @@ static void input(App& a,uint32_t buttons) {
    if(a.descriptionLine<0)a.descriptionLine=0;
    return;
   }
-  if(p&CIRCLE){a.details=false;return;}
+  if(p&CIRCLE){
+   a.details=false;
+   if(a.returnToSearch){a.search=true;a.inResults=a.count>0;a.returnToSearch=false;}
+   return;
+  }
   if(p&TRIANGLE){a.queue=true;return;}
   if(p&CROSS && selectedGame(a)>=0 && *gameAt(selectedGame(a)).url) {
    int j=jobFor(a,selectedGame(a));
@@ -370,20 +501,29 @@ static void input(App& a,uint32_t buttons) {
   return;
  }
  if(a.discover && (p&(SQUARE|TRIANGLE))){a.discover=false;rebuildResults(a);}
- if(p&SQUARE){a.search=true;return;}
+ if(p&SQUARE){startSearch(a);return;}
  if(p&TRIANGLE){a.filters=true;return;}
  if(a.discover){
+  if(a.shelf<0){
+   if((p&RIGHT) && a.heroFocus<2){++a.heroFocus;return;}
+   if((p&LEFT) && a.heroFocus>0){--a.heroFocus;return;}
+   if(a.heroFocus==1 && (p&CROSS)){
+    int id=selectedGame(a);a.favorites[id]=!a.favorites[id];a.favoritesDirty=true;return;
+   }
+   if(a.heroFocus==2 && (p&UP) && a.slide>0)p=L1;
+   if(a.heroFocus==2 && (p&DOWN) && a.slide+1<SLIDES)p=R1;
+  }
   a.rowOffset*=1-ease;
   int old=a.shelf;
   if((p&DOWN) && a.shelf<ROWS-1)++a.shelf;
   if((p&UP) && a.shelf>=0)--a.shelf;
   if(p&CIRCLE)a.shelf=-1;
-  if(old!=a.shelf){a.card=0;a.rowOffset=old<a.shelf?44:-30;return;}
+  if(old!=a.shelf){a.heroFocus=0;a.card=0;a.rowOffset=old<a.shelf?44:-30;return;}
   int dir=(p&(RIGHT|R1))?1:(p&(LEFT|L1))?-1:0;
   if(a.shelf<0){
    int prior=a.slide;
    if(dir){a.slide=(a.slide+dir+SLIDES)%SLIDES;a.elapsed=0;}
-   else if(!(p&CROSS)){
+   else if(!(p&CROSS) && !a.heroFocus){
     a.elapsed+=a.frameUs>250000?250000:a.frameUs;
     if(a.elapsed>=App::slideDuration){a.elapsed-=App::slideDuration;a.slide=(a.slide+1)%SLIDES;}
    }
@@ -434,7 +574,7 @@ static void artwork(const App& a,int id,int x,int y,int w,int h){
    }
   }
  }
- else {bool unavailable=!*gameAt(id).cover;for(int i=0;i<12;++i)if(a.tileIds[i]==id && !a.tileReady[i])unavailable=true;
+ else {bool unavailable=false;for(int i=0;i<12;++i)if(a.tileIds[i]==id && !a.tileReady[i])unavailable=true;
   if(selectedGame(a)==id && strstr(a.coverStatus,"unavailable"))unavailable=true;
   if(w>=100 && h>=100){
    int left=x+(w-LOGO_W)/2,top=y+(h-LOGO_H)/2;
@@ -535,7 +675,7 @@ static void page(uint32_t* pixels,const App& a) {
   char info[64];snprintf(info,sizeof(info),"Left/Right %d / %d    O Back",a.shot+1,gallerySize(a,id));
   guide::row(info,645,false);return;
  }
- int section=a.sidebar?a.nav:a.search?6:a.queue?2:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
+ int section=a.sidebar?a.nav:a.queue?2:(a.search || a.returnToSearch)?6:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
  bool tools=position[section]>=3;
  float at=a.tabPosition;
  int cx=tools?int(990+66*(at-3)):int(388+158*at);
@@ -607,7 +747,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.17"),131,"PS4    v0.9.17",MUTED);
+   text(1228-textWidth("PS4    v0.9.19"),131,"PS4    v0.9.19",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);
@@ -632,9 +772,41 @@ static void page(uint32_t* pixels,const App& a) {
   snprintf(s,sizeof(s),"Allow %.2f GiB for package + installation%s",(2.0*gameAt(g).size+268435456.0)/1073741824.0,a.storageKnown?"":" (free space unavailable)");text(50,470,s,MUTED);
   footer=install?"X Confirm    O Cancel":"Left/Right Download mode    X Confirm    O Cancel";
  } else if(a.search) {
-  text(48,110,"Search",WHITE,2);rect(48,260,1184,2,FOCUS);emblem(6,49,216,MUTED);text(92,213,*a.query?a.query:"Game title or CUSA ID",*a.query?WHITE:MUTED);
-  for(int i=0;i<40;++i){int x=55+(i%10)*114,y=300+(i/10)*65;option(a,x,y,100,52,i==a.key);char c[2]={KEYS[i<39?i:0],0};centered(x,y+10,100,i==39?"Done":i==36?"Space":c,i==a.key?ACCENT:WHITE);}
-  snprintf(s,sizeof(s),"%d results",a.count);text(50,590,s,MUTED);text(754,581,a.keyboardError?"Keyboard unavailable - use controller":"R2   Open PS4 keyboard",WHITE);footer="D-pad Move    X Type / Done    [] Delete    /\\ Clear    O Done";
+  snprintf(s,sizeof(s),"%d matches",a.count);
+  text(48,133,"Results",WHITE,2);
+  text(480-textWidth(s),151,s,MUTED);
+  if(!a.count)text(48,242,"Try a different title or ID",MUTED);
+  int start=a.selected/6*6;
+  for(int i=start;i<a.count && i<start+6;++i){
+   int y=207+(i-start)*72,id=a.matches[i];
+   if(a.inResults && i==a.selected)glass(40,y,464,69,16,true);
+   if(coverPixels(a,id))artwork(a,id,52,y+4,46,61);
+   else{
+    rect(52,y+4,46,61,rgb(32,41,54),9);
+    char initial[]={gameAt(id).title[0],0};
+    centered(52,y+18,46,initial,MUTED);
+   }
+   text(115,y+4,gameAt(id).title,WHITE,1,494);
+   text(115,y+36,gameAt(id).id,MUTED,3);
+  }
+  glass(541,133,689,68,20,false);
+  emblem(6,558,155,MUTED);
+  const char* query=a.query;
+  while(*query && textWidth(query)>588)++query;
+  text(599,151,*query?query:"Game title or CUSA ID",*query?WHITE:MUTED);
+  for(int i=0;i<40;++i){
+   int x=542+(i%10)*70,y=245+(i/10)*75;
+   bool focus=!a.inResults && i==a.key;
+   keycap(x,y,59,61,focus);
+   char c[2]={KEYS[i],0};
+   if(i==36){
+    auto ink=focus?BG:WHITE;
+    rect(x+15,y+34,29,2,ink);rect(x+15,y+28,2,7,ink);rect(x+42,y+28,2,7,ink);
+   }else centered(x,y+15,59,i==39?"OK":c,focus?BG:WHITE);
+  }
+  text(542,562,a.inResults?"Right to edit search":"Left from the first column to select results",MUTED);
+  text(542,601,a.keyboardError?"PS4 keyboard unavailable":"R2   PS4 keyboard",MUTED);
+  footer=a.inResults?"X View game    O Done":"X Type    [] Delete    /\\ Clear    O Done";
  } else if(a.filters) {
   text(48,177,"Filter library",WHITE,2);
   const char* vals[]={GENRES[a.genre],REGIONS[a.region],a.availability?"Downloadable":"All entries",SORTS[a.sort],a.favoritesOnly?"Favorites only":"All games"};
@@ -706,13 +878,18 @@ static void page(uint32_t* pixels,const App& a) {
   else snprintf(s,sizeof(s),"No matches");
   text(1226-textWidth(s),128,s,MUTED);
   int start=a.selected/6*6;
+  for(int k=0;k<2;++k){
+   bool focus=a.toolbar==k && !a.sidebar;
+   int x=k?201:48;
+   if(focus)rect(x,177,140,46,WHITE,23);
+   else glass(x,177,140,46,23,false);
+   centered(x,184,140,k?(a.grid?"List view":"Grid view"):"Filters",focus?BG:WHITE);
+  }
+  text(364,184,SORTS[a.sort],MUTED);
   if(a.grid && a.count){
-   guide::button(48,190,guide::Triangle);text(91,191,"Filters");
-   rect(181,196,1,22,FOCUS);text(205,191,SORTS[a.sort],MUTED);
-   guide::button(1087,190,guide::RightTwo);text(1137,191,"List view",MUTED);
    for(int col=0;col<6 && start+col<a.count;++col){
     int i=start+col,id=a.matches[i],x=48+col*201;const Game& g=gameAt(id);
-    bool selected=i==a.selected && !a.sidebar;
+    bool selected=i==a.selected && !a.sidebar && a.toolbar<0;
     int d=selected?(int)(a.hover*5):0;
     if(selected)rect(x-4-d,252-2*d,188+2*d,248+2*d,ACCENT,14);
     artwork(a,id,x-d,256-2*d,180+2*d,240+2*d);
@@ -726,11 +903,9 @@ static void page(uint32_t* pixels,const App& a) {
     text(x,586,genre,selected?ACCENT:MUTED,1,x+181);
    }
   }else if(a.count){
-   guide::button(48,181,guide::Triangle);text(91,182,"Filters");rect(181,187,1,22,FOCUS);text(205,182,SORTS[a.sort],MUTED);
-   guide::button(1083,181,guide::RightTwo);text(1133,182,"Grid view",MUTED);
    for(int row=0;row<6 && start+row<a.count;++row){
     int i=start+row,id=a.matches[i],y=236+row*65;const Game& g=gameAt(id);
-    bool selected=i==a.selected && !a.sidebar;
+    bool selected=i==a.selected && !a.sidebar && a.toolbar<0;
     option(a,48,y,755,58,selected);
     text(68,y+13,g.title,selected?ACCENT:WHITE,1,626);
     text(657,y+13,a.favorites[id]?"Saved":g.region,MUTED,1,790);
@@ -762,7 +937,19 @@ static void page(uint32_t* pixels,const App& a) {
  for(int y=646;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
   auto& c=fb[y*WIDTH+x];c=blendGlass(c,BG,110+(y-646)*2);
  }
- guide::row(footer,655);
+ if(canOpenActions(a)){
+  if(a.toolbar>=0)footer="X Select    Down Games    Up Menu";
+  else if(a.settings)footer="X Select    O Back    OPTIONS More";
+  else if(a.queue){
+   auto state=a.jobs[a.jobSelected].state;
+   footer=state==READY || state==FAILED || state==CANCELLED || state==PAUSED?
+    "X Install / Retry    O Back    OPTIONS More":"O Back    OPTIONS More";
+  }
+  else if(a.details)footer=a.shotsFocus?"X Enlarge    O Buttons":"X Select    O Back    OPTIONS More";
+  else if(a.discover && a.shelf<0 && a.heroFocus==1)footer="X Toggle favorite    O Menu    OPTIONS More";
+  else footer=a.discover && a.shelf>=0?"X View game    O Top    OPTIONS More":"X View game    O Menu    OPTIONS More";
+ }
+ if(!a.actionsOpen)guide::row(footer,655,false);
 }
 
 void renderStartup(uint32_t* pixels){
@@ -782,6 +969,19 @@ void render(uint32_t* pixels,const App& a){
  if(a.tour.step && a.tour.step<=3){showcase(a);return;}
  page(pixels,a);
  if(a.tour.step){coach(a);return;}
+ if(a.actionsOpen){
+  Commands list=commands(a);
+  for(int i=0;i<WIDTH*HEIGHT;++i)fb[i]=blendGlass(fb[i],BG,162);
+  glass(816,100,418,112+list.count*64,26,false);
+  text(850,128,"Options",WHITE);
+  for(int i=0;i<list.count;++i){
+   int y=182+i*64;
+   if(i==a.actionRow)rect(834,y,382,56,WHITE,14);
+   text(856,y+12,list.label[i],i==a.actionRow?BG:WHITE);
+  }
+  guide::row("X Select    O Back",655,false);
+  return;
+ }
  if(a.completedUs && !a.sources.page && !a.playing && !a.accountMode && !a.fullscreen && !a.confirm){
   rect(38,532,1204,110,ACCENT,21);rect(40,534,1200,106,PANEL,19);
   char title[180];snprintf(title,sizeof(title),"Download complete   /   %s",gameAt(a.completedGame).title);
@@ -792,7 +992,7 @@ void render(uint32_t* pixels,const App& a){
 
 // Fractional time steps keep the spring stable during slow PS4 frames.
 static void animateTabs(App& a){
- int section=a.sidebar?a.nav:a.search?6:a.queue?2:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
+ int section=a.sidebar?a.nav:a.queue?2:(a.search || a.returnToSearch)?6:a.settings?4:a.installedOnly?3:a.favoritesOnly?1:a.discover?5:0;
  int target=position[section];
  if(a.lastTab<0 || (a.lastTab<3)!=(target<3)){
   // Separate glass groups: land on the new group instead of crossing the gap.

@@ -92,11 +92,15 @@ static void discoverView(const App& a){
  if(width<635)text(46,y+27,g.title,WHITE,2,697);
  else paragraph(48,y+27,468,2,g.title);
  paragraph(49,y+101,438,4,decks[a.slide]);
- rect(48,y+236,162,56,WHITE,28);
- centered(48,y+248,162,"View game",BG);
- glass(221,y+236,a.favorites[id]?147:242,56,28,false);
- emblem(1,241,y+252,WHITE);
- text(278,y+248,a.favorites[id]?"Saved":"Add to favorites",WHITE);
+ bool view=!a.sidebar && a.heroFocus==0;
+ bool save=!a.sidebar && a.heroFocus==1;
+ if(view)rect(48,y+236,162,56,WHITE,28);
+ else glass(48,y+236,162,56,28,false);
+ centered(48,y+248,162,"View game",view?BG:WHITE);
+ if(save)rect(221,y+236,a.favorites[id]?147:242,56,WHITE,28);
+ else glass(221,y+236,a.favorites[id]?147:242,56,28,false);
+ emblem(1,241,y+252,save?BG:WHITE);
+ text(278,y+248,a.favorites[id]?"Saved":"Add to favorites",save?BG:WHITE);
  unsigned t=a.slideFade?(a.slideFade*256/430000):256;
  unsigned alpha=t*t*(768-2*t)>>16;
  for(int row=0;row<H;++row){
@@ -112,6 +116,7 @@ static void discoverView(const App& a){
   int rest=256-int(dt*256/240000);
   focusTop+=(priorRow-currentRow)*74*rest*rest/65536;
  }
+ if(a.heroFocus==2 && !a.sidebar)rect(928,focusTop-2,303,77,ACCENT,26);
  glass(930,focusTop,299,73,24,true);
  for(int i=0;i<5;i++){
   int game=discoveryTile(a,6+i),top=112+74*i;

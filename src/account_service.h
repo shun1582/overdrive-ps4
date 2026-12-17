@@ -10,7 +10,7 @@ static const char* doLogin(){
  if(http<0)return "Network unavailable. Reopen Overdrive when connected.";
  const char* endpoint="https://archive.org/services/xauthn/?op=login";
  Request r;r.art=true;
- r.tmpl=sceHttpCreateTemplate(http,"OverdriveStore/0.9.17",ORBIS_HTTP_VERSION_1_1,0);
+ r.tmpl=sceHttpCreateTemplate(http,"OverdriveStore/0.9.19",ORBIS_HTTP_VERSION_1_1,0);
  if(r.tmpl<0 || httpRedirect(r.tmpl,0)<0)return "Cannot start secure sign-in.";
  sceHttpSetConnectTimeOut(r.tmpl,10000000);httpRecvTimeout(r.tmpl,15000000);
  sceHttpSetResolveTimeOut(r.tmpl,10000000);sceHttpSetSendTimeOut(r.tmpl,10000000);

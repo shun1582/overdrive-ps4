@@ -66,14 +66,17 @@ static void detailsView(const App& a){
   rect(630,222,4,112,FOCUS,2);
   rect(630,222+(112-thumb)*a.descriptionLine/(lines-4),4,thumb,WHITE,2);
  }
- int buttonWidth=textWidth(action)+52;
- rect(80,357,buttonWidth,53,*g.url?WHITE:PANEL,26);
- centered(80,369,buttonWidth,action,*g.url?BG:MUTED);
- const char* video=movieCount(id)>0 || clipStart[id+1]-clipStart[id]>1?"R2   Trailers":"R2   Find trailers";
- int left=96+buttonWidth,w=textWidth(video)+42;
- glass(left,357,w,53,26,false);
- centered(left,369,w,video,WHITE);
- text(left+w+18,370,a.favorites[id]?"R3   Saved":"R3   Favorite",WHITE);
+ const char* labels[]={action,movieCount(id)?"Trailers":"Find trailers",a.favorites[id]?"Saved":"Favorite"};
+ int left=80;
+ for(int i=0;i<3;i++){
+  int w=textWidth(labels[i])+44;
+  bool enabled=i || *g.url;
+  bool focus=enabled && !a.shotsFocus && a.detailFocus==i;
+  if(focus)rect(left,357,w,53,WHITE,26);
+  else glass(left,357,w,53,26,false);
+  centered(left,369,w,labels[i],focus?BG:enabled?WHITE:MUTED);
+  left+=w+14;
+ }
  if(g.size)sizeBadge(g,a.bannerGame==id?1010:872,370);
  if(n && !a.showInfo){
   text(48,450,"Screenshots",WHITE);
@@ -83,7 +86,7 @@ static void detailsView(const App& a){
   for(int i=first;i<first+5 && i<n;++i){
    int x=48+(i-first)*240;
    int top=496-(i==a.shot?(int)(a.hover*6):0);
-   if(i==a.shot)rect(x-5,top-5,234,136,ACCENT,14);
+   if(a.shotsFocus && i==a.shot)rect(x-5,top-5,234,136,ACCENT,14);
    galleryImage(a,id,i,x,top,false);
   }
  }else{

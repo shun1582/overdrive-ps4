@@ -31,24 +31,23 @@ static void glass(int x,int y,int w,int h,int r,bool hot,float lift=0,float velo
   int dy=j<h-1-j?j:h-1-j;
   int bend=dy<8?(8-dy)*(8-dy)/8:0;
   int v=(j+(j<h/2?bend:-bend))/2;
-  int sheen=(j<10?(10-j)*(10-j)/5:0)+(h-1-j<5?5-(h-1-j):0);
+  int sheen=(h-j)*8/h;
   for(int i=0;i<w;++i){
    int dx=i<w-1-i?i:w-1-i;
    int side=dx<8?(8-dx)*(8-dx)/8:0;
    int u=(i+(i<w/2?side:-side))/2;
    uint32_t& b=fb[(y+j)*WIDTH+x+i];
    auto sample=frost[v*stride+u];
-   auto fill=blendGlass(sample,rgb(12,14,19),hot?50:92);
-   fill=blendGlass(fill,WHITE,(hot?56:19)+sheen+side);
+   auto fill=blendGlass(sample,rgb(12,14,19),hot?60:140);
+   fill=blendGlass(fill,WHITE,(hot?48:10)+sheen);
    if(lift>0){
     int streak=i-w/2-int(velocity*2);
     if(streak<0)streak=-streak;
     int spec=streak<42?(42-streak)*(h-j)/h:0;
     fill=blendGlass(fill,WHITE,unsigned((23+spec)*lift));
    }
-   int light=(h-j)*52/h+(i<w/2?w-i:i)*34/w;
-   if(dx<r && dy<r)light+=((i<w/2)==(j<h/2))?65:12;
-   auto edge=blendGlass(fill,WHITE,light+int(lift*58));
+   int light=(hot?28:12)*(h-j)/h+3;
+   auto edge=blendGlass(fill,WHITE,light+int(lift*20));
    auto inside=dx && dy?roundedPixel(edge,fill,i-1,j-1,w-2,h-2,r-1):edge;
    b=roundedPixel(b,inside,i,j,w,h,r);
   }
@@ -60,4 +59,18 @@ static void option(const App& a,int x,int y,int w,int h,bool active){
   glass(x-d,y,w+2*d,h,h>54?24:h/2,true);
  }else if(w>310)rect(x+16,y+h-1,w-32,1,rgb(52,54,60));
  else rect(x,y,w,h,PANEL,14);
+}
+
+static void keycap(int x,int y,int w,int h,bool focus){
+ if(focus){
+  for(int d=6;d>0;--d){
+   for(int j=-d;j<h+d;++j)for(int i=-d;i<w+d;++i){
+    if(i>=6 && i<w-6 && j>=6 && j<h-6)continue;
+    auto& pixel=fb[(y+j)*WIDTH+x+i];
+    pixel=roundedPixel(pixel,blendGlass(pixel,rgb(85,186,255),5*(7-d)),i+d,j+d,w+2*d,h+2*d,12+d);
+   }
+  }
+  rect(x,y,w,h,rgb(181,226,255),12);
+  rect(x+1,y+1,w-2,h-2,rgb(126,205,255),11);
+ }else glass(x,y,w,h,12,false);
 }

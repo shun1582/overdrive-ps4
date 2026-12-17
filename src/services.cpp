@@ -118,7 +118,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.17 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.19 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -574,7 +574,8 @@ static void loadCover(int game,bool banner=false){
  char cache[160];
  // Direct-mapped banner cache caps disk use at eight images.
  if(banner)snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/stage914-%d.bin",game%8);
- else snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/%s.argb",g.id);
+ else snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/%s%s.argb",g.id,
+  (!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519"))?"-19":"");
  size_t bytes=banner?sizeof(bannerPixels):sizeof(coverPixels);
  FILE* f=fopen(cache,"rb");
  bool ok=false;
@@ -586,9 +587,22 @@ static void loadCover(int game,bool banner=false){
  }
  if(!ok){
   ok=bundled(g.id,banner,pixels);
+  bool western=!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519");
+  if(!ok && !banner && western)
+   ok=fetchArt("https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_600x900.jpg",false,pixels);
   const char* alt=altCovers[game];
   if(!ok && !banner && *alt && strcmp(alt,g.cover))ok=fetchArt(alt,false,pixels);
   if(!ok)ok=fetchArt(banner?g.hero:g.cover,banner,pixels);
+  if(!ok && !banner){
+   // Try one different edition before falling back to landscape art.
+   for(int i=0;i<catalogCount();++i){
+    if(i==game || strcmp(gameAt(i).title,g.title) || strcmp(gameAt(i).publisher,g.publisher))continue;
+    const char* url=*altCovers[i]?altCovers[i]:gameAt(i).cover;
+    if(!*url || !strcmp(url,alt) || !strcmp(url,g.cover))continue;
+    ok=fetchArt(url,false,pixels);break;
+   }
+   if(!ok && *g.hero)ok=fetchArt(g.hero,false,pixels);
+  }
   if(!ok && banner){
    lock();bool current=wantedBanner==game;unlock();
    if(current)ok=fetchArt(g.alternate,true,pixels);
@@ -786,7 +800,7 @@ void servicesTick(App& a){
   finishedThumb=finishedShot=-1;
  }
  if(a.rescan){a.rescan=false;rescanRequested=true;scanDone=false;}
- bool visible=!a.settings && !a.queue && !a.filters && !a.search && !a.confirm;
+ bool visible=!a.settings && !a.queue && !a.filters && !a.confirm;
  bool home=visible && a.discover && !a.details;
  bool detail=visible && a.details && current>=0;
  wantedBanner=((home && a.shelf<0) || (detail && !a.fullscreen))?current:-1;
@@ -825,7 +839,7 @@ void servicesTick(App& a){
  wantedCover=-1;
  if(a.queue || detail)wantedCover=detail && (a.fullscreen || readyBanner==current)?-1:current;
  else if(visible && a.count && previewTicks>=3){
-  if(a.grid || home){
+  if(a.grid || home || a.search){
    int start=a.selected/6*6,slots=home?12:6;
    // Prioritize the five visible feature covers over the shelf below.
    for(int step=0;step<slots;++step){

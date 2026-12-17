@@ -75,7 +75,7 @@ static void accountView(const App& a){
  text(1040,240,email?"R2   Next":"R2   Sign in",ACCENT);
  for(int i=0;i<48;++i){
   int x=50+i%12*99,y=310+i/12*65;
-  rect(x,y,90,56,i==a.accountKey?WHITE:PANEL,10);
+  keycap(x,y,90,56,i==a.accountKey);
   char k[]={layouts[a.accountPage][i],0};
   centered(x,y+13,90,*k==' '?"Space":k,i==a.accountKey?BG:WHITE);
  }
