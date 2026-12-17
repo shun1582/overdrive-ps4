@@ -1,6 +1,7 @@
 // Optional PS4 AVPlayer interface, loaded only on an explicit trailer request.
 #include <orbis/AudioOut.h>
 #include "video_pixels.h"
+#include "stream_window.h"
 namespace video {
 struct Init {
  void* object;
@@ -8,7 +9,12 @@ struct Init {
  void (*release)(void*,void*);
  void* (*texture)(void*,uint32_t,uint32_t);
  void (*unmap)(void*,void*);
- void* files[5];void* events[2];
+ void* fileObject;
+ int (*openFile)(void*,const char*);
+ int (*closeFile)(void*);
+ int (*readFile)(void*,unsigned char*,uint64_t,uint32_t);
+ uint64_t (*fileSize)(void*);
+ void* events[2];
  int debug,priority,buffers;bool start;char reserved[3];const char* language;
 };
 struct Frame {
@@ -110,49 +116,69 @@ static const char* result="";
 static bool current(unsigned task){
  lock();bool ok=!stopping && requested==task;unlock();return ok;
 }
-static constexpr const char* path="/data/overdrive-ps4/trailer.mp4";
-static bool fetch(unsigned task,const char* url){
- Request request;request.art=true;
- if(request.open(url)!=0)return false;
- FILE* f=fopen(path,"wb");if(!f)return false;
- static unsigned char buffer[65536];
- unsigned size=0;bool ok=false;
- while(current(task) && size<384*1024*1024){
-  int got=sceHttpReadData(request.req,buffer,sizeof(buffer));
-  if(got<=0){ok=got==0 && size>1024;break;}
-  if(fwrite(buffer,1,got,f)!=(size_t)got)break;
-  size+=got;lock();downloaded=size;unlock();
- }
- if(fclose(f)!=0)ok=false;
- if(!ok)return false;
- f=fopen(path,"rb");if(!f)return false;
- unsigned char header[12];ok=fread(header,1,12,f)==12 && !memcmp(header+4,"ftyp",4);
- fclose(f);return ok;
-}
-static const char* play(unsigned task,int key){
- if(!bind())return "PS4 video player unavailable. Use the QR option.";
- char url[512];const char* id=movieId(key);
- if(!id)return "Trailer unavailable.";
- bool local=id[0]=='/';
- if(!local && http<0)return "Trailer unavailable offline.";
- if(!local && !strncmp(id,"https://",8)){
-  if(!fetch(task,id))return "Trailer unavailable. Try the QR option.";
- }else if(!local){
-  bool loaded=false;
-  for(int i=0;i<4 && !loaded;++i){
-   if(!current(task))return "";
-   snprintf(url,sizeof(url),"https://cdn.%s.steamstatic.com/steam/apps/%s/movie%s.mp4",
-            (i&1)?"akamai":"cloudflare",id,i<2?"_max":"480");
-   loaded=fetch(task,url);
+// AVPlayer pulls MP4 bytes from the CDN on demand. No temporary file.
+struct Remote {
+ Request connection;
+ const char* url;
+ unsigned task;
+ uint64_t next=0;
+ bool busy=false;
+ static StreamWindow window;
+ Remote(const char* src,unsigned t):url(src),task(t){connection.art=true;}
+ bool connect(uint64_t pos){
+  connection.reset();
+  if(!current(task))return false;
+  int rc=connection.open(url,false,pos,window.length);
+  if(rc){traceStage("Trailer HTTP",rc);return false;}
+  if(!pos){
+   int type=0;size_t size=0;
+   if(sceHttpGetResponseContentLength(connection.req,&type,&size)<0 || size<12 ||
+      (window.length && window.length!=size))return false;
+   window.length=size;
   }
-  if(!loaded)return "Video unavailable. Try another trailer or the QR option.";
+  next=pos;return true;
  }
+ int pull(uint64_t pos,unsigned char* out,unsigned len){
+  for(int attempt=0;attempt<2 && current(task);++attempt){
+   if((attempt || pos!=next) && !connect(pos))continue;
+   int n=sceHttpReadData(connection.req,out,len);
+   if(n>0){next+=n;lock();downloaded+=n;unlock();return n;}
+   traceStage("Trailer read",n);
+  }
+  return -1;
+ }
+ static int read(void* obj,unsigned char* out,uint64_t pos,uint32_t len){
+  auto& r=*(Remote*)obj;
+  while(__atomic_test_and_set(&r.busy,__ATOMIC_ACQUIRE))sceKernelUsleep(500);
+  int n=current(r.task)?window.read(out,pos,len,[&](uint64_t off,unsigned char* buf,unsigned size){
+   return r.pull(off,buf,size);
+  }):-1;
+  __atomic_clear(&r.busy,__ATOMIC_RELEASE);
+  return n;
+ }
+ bool prepare(){
+  window.length=window.used=0;
+  unsigned char header[12];
+  return connect(0) && read(this,header,0,12)==12 && !memcmp(header+4,"ftyp",4);
+ }
+};
+StreamWindow Remote::window;
+static const char* attemptPlay(unsigned task,const char* id,bool local){
+ Remote stream(id,task);
+ if(!local && !stream.prepare())return "Stream unavailable. Try another trailer.";
  if(!current(task))return "";
  Init cfg={};cfg.alloc=allocate;cfg.release=release;cfg.texture=texture;cfg.unmap=unmap;
+ if(!local){
+  cfg.fileObject=&stream;
+  cfg.openFile=[](void*,const char*){return 0;};
+  cfg.closeFile=[](void*){return 0;};
+  cfg.readFile=Remote::read;
+  cfg.fileSize=[](void*){return Remote::window.length;};
+ }
  cfg.priority=160;cfg.buffers=3;cfg.start=true;cfg.language="eng";
  void* player=init(&cfg);if(!player)return "PS4 player initialization failed.";
  bool shown=false;
- if(source(player,local?id:path)>=0){
+ if(source(player,local?id:"stream.mp4")>=0){
   port=audioOpen?audioOpen(0xff,ORBIS_AUDIO_OUT_PORT_TYPE_MAIN,0,1024,48000,ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO):-1;
   OrbisPthread soundThread;
   head=queued=0;drain=false;
@@ -212,9 +238,26 @@ static const char* play(unsigned task,int key){
  closePlayer(player);
  return shown?"":"Video format unavailable. Try the QR option.";
 }
+static const char* play(unsigned task,int key){
+ if(!bind())return "PS4 video player unavailable. Use the QR option.";
+ const char* id=movieId(key);
+ if(!id)return "Trailer unavailable.";
+ if(id[0]=='/')return attemptPlay(task,id,true);
+ if(http<0)return "Trailer unavailable offline.";
+ if(!strncmp(id,"https://",8))return attemptPlay(task,id,false);
+ const char* error="Trailer unavailable.";
+ for(int i=0;i<4 && current(task);++i){
+  char url[512];
+  snprintf(url,sizeof(url),"https://cdn.%s.steamstatic.com/steam/apps/%s/movie%s.mp4",
+           (i&1)?"akamai":"cloudflare",id,i<2?"_max":"480");
+  error=attemptPlay(task,url,false);
+  if(!*error)break;
+ }
+ return error;
+}
 static void run(unsigned task,int key){
  const char* msg=play(task,key);
- unlink(path);
+
  lock();if(requested==task){finished=task;result=msg;}unlock();
 }
 static void tick(App& a){

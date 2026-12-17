@@ -56,6 +56,7 @@ static bool installedTitles[MAX_GAMES]={},scanDone=false,cleanupRequested=false;
 static unsigned installedRevision=0;
 static bool clearPartial[MAX_GAMES]={};
 static int wantedCover=-1,finishedCover=-1,coverRevision=0,coverGame=-1;
+static bool discoverBanner=false,finishedDiscover=false;
 static int wantedBanner=-1,finishedBanner=-1,readyBanner=-1;
 static uint32_t bannerPixels[App::bannerW*App::bannerH];
 static bool usingSnapshot=false;
@@ -119,7 +120,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.21 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.22 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -157,7 +158,8 @@ struct Request {
  int tmpl=-1,conn=-1,req=-1;
  bool authenticated=false;
  void closeConnection(){lock();active()=-1;unlock();if(req>=0)sceHttpDeleteRequest(req);if(conn>=0)sceHttpDeleteConnection(conn);req=conn=-1;}
- ~Request(){closeConnection();if(tmpl>=0)sceHttpDeleteTemplate(tmpl);if(!art)clearSecret(archiveSession,sizeof(archiveSession));}
+ void reset(){closeConnection();if(tmpl>=0)sceHttpDeleteTemplate(tmpl);tmpl=-1;}
+ ~Request(){reset();if(!art)clearSecret(archiveSession,sizeof(archiveSession));}
  int open(const char* url,bool useSession=false,uint64_t offset=0,uint64_t expected=0){
   auto& requestUrl=art?imageUrl:transferUrl;
   if(art && useSession)return -1;
@@ -569,7 +571,7 @@ static bool fetchArt(const char* url,bool banner,uint32_t* pixels,bool shot=fals
  if(shot && !ok && size)traceStage("gallery decode bytes",size);
  free(data);return ok;
 }
-static void loadCover(int game,bool banner=false){
+static void loadCover(int game,bool banner=false,bool discover=false){
  static uint32_t pixels[App::bannerW*App::bannerH];
  const Game& g=gameAt(game);
  char cache[160];
@@ -586,6 +588,9 @@ static void loadCover(int game,bool banner=false){
   ok=match && fread(pixels,bytes,1,f)==1;
   fclose(f);
  }
+ // Carousel dwell time is shorter than a CDN timeout. Show the bundled
+ // feature immediately on a cache miss, then try the Store on opening details.
+ if(!ok && banner && discover)ok=bundled(g.id,true,pixels);
  if(!ok){
   if(!banner)ok=bundled(g.id,false,pixels);
   bool western=!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519");
@@ -643,8 +648,9 @@ static void loadCover(int game,bool banner=false){
   }
  }
  if(banner){
+  if(!ok)ok=bundled(g.id,true,pixels);
   lock();
-  finishedBanner=game;readyBanner=ok?game:-1;
+  finishedDiscover=discover;finishedBanner=game;readyBanner=ok?game:-1;
   if(ok)memcpy(bannerPixels,pixels,bytes);
   unlock();return;
  }
@@ -663,7 +669,8 @@ static bool artStep(){
  int thumb=wantedThumb!=finishedThumb?wantedThumb:-1;
  int shot=wantedShot!=finishedShot?wantedShot:-1;
  int cg=wantedCover!=finishedCover?wantedCover:-1;
- int bg=wantedBanner!=finishedBanner?wantedBanner:-1;
+ bool discover=discoverBanner;
+ int bg=(wantedBanner!=finishedBanner || (finishedDiscover && !discover))?wantedBanner:-1;
  unlock();
  if(shot>=0 || (thumb>=0 && bg<0)){
   static uint32_t decoded[WIDTH*HEIGHT];
@@ -686,7 +693,7 @@ static bool artStep(){
    if(ok)thumbnail(thumbPixels,decoded);
   }
   unlock();
- }else if(bg>=0)loadCover(bg,true);
+ }else if(bg>=0)loadCover(bg,true,discover);
  else if(cg>=0){loadCover(cg);
  }else return false;
  return true;
@@ -836,6 +843,7 @@ void servicesTick(App& a){
  bool visible=!a.settings && !a.queue && !a.filters && !a.confirm;
  bool home=visible && a.discover && !a.details;
  bool detail=visible && a.details && current>=0;
+ discoverBanner=home;
  wantedBanner=((home && a.shelf<0) || (detail && !a.fullscreen))?current:-1;
  wantedThumb=-1;
  if(!detail || a.thumbGame!=current){
@@ -868,7 +876,8 @@ void servicesTick(App& a){
    finishedShot=wantedShot=-1;
   }
  }
- if(a.bannerGame!=readyBanner){a.bannerGame=readyBanner;if(readyBanner>=0)memcpy(a.banner,bannerPixels,sizeof(bannerPixels));}
+ static bool lastDiscover=false;
+ if(a.bannerGame!=readyBanner || lastDiscover!=finishedDiscover){lastDiscover=finishedDiscover;a.bannerGame=readyBanner;if(readyBanner>=0)memcpy(a.banner,bannerPixels,sizeof(bannerPixels));}
  wantedCover=-1;
  if(a.queue || detail)wantedCover=detail && (a.fullscreen || readyBanner==current)?-1:current;
  else if(visible && a.count && previewTicks>=3){

@@ -19,7 +19,7 @@ static void trailerView(const App& a,int id){
  if(*a.videoMessage)text(81,593,a.videoMessage,ACCENT,1,820);
  if(a.clip<count-1){
   centered(802,411,406,"Play on this PS4",WHITE);
-  centered(802,454,406,"Video loads before playback",MUTED);
+  centered(802,454,406,"Streams from source",MUTED);
   return;
  }
  int scale=296/(t.side+8),width=t.side*scale;

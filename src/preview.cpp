@@ -40,9 +40,9 @@ static void tests(){
  for(int k=4;k<n;k++)dropStill(demo,game,k);
  assert(!demo.fullscreen && !gallerySize(demo,game) && gallerySlot(demo,game,0)<0);
 
- press(a,CROSS);press(a,UP);assert(a.descFocus);press(a,CROSS);assert(a.reading);
+ press(a,CROSS);press(a,DOWN);if(a.shotsFocus)press(a,DOWN);assert(a.descFocus);press(a,CROSS);assert(a.reading);
  press(a,DOWN);press(a,UP);assert(!a.descriptionLine);press(a,CIRCLE);assert(!a.reading && a.details);
- press(a,DOWN);assert(!a.descFocus);press(a,CIRCLE);
+ press(a,UP);assert(!a.descFocus);if(a.shotsFocus)press(a,UP);press(a,CIRCLE);
  assert(a.sort==5);a.sort=0;rebuildResults(a);press(a,CROSS);press(a,R1);assert(a.reading);
  press(a,DOWN);assert(a.descriptionLine>0);
  for(int k=0;k<100;++k)press(a,R1);
@@ -69,7 +69,7 @@ static void tests(){
  f=tmpfile();assert(f);fputs("OD1 10 1\nCUSA09386\n",f);rewind(f);
  assert(!readLibrary(f,ids,space) && space==30000000000LL);fclose(f);
  press(a,UP);assert(a.toolbar==0);press(a,UP);assert(a.sidebar);press(a,CIRCLE);assert(a.selected==0);update(a,DOWN);update(a,DOWN);assert(a.selected==1);update(a,0);
- press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);if(a.shotsFocus)press(a,UP);press(a,CIRCLE);assert(!a.details);
+ press(a,CROSS);assert(a.details);press(a,DOWN);assert(a.selected==1);if(a.shotsFocus || a.descFocus)press(a,UP);press(a,CIRCLE);assert(!a.details);
  strcpy(a.query,"cUsA09267");rebuildResults(a);assert(a.count==1);assert(strcmp(gameAt(selectedGame(a)).id,"CUSA09267")==0);
  bool source=*gameAt(selectedGame(a)).url;
  a.availability=1;rebuildResults(a);assert(a.count==(source?1:0));
@@ -185,7 +185,7 @@ static void tests(){
  press(a,CIRCLE);assert(a.clip==-1 && a.details && !a.shot);
  press(a,RIGHT);assert(a.detailFocus>0);
  for(int i=0;i<100 && !a.shotsFocus;++i)press(a,DOWN);assert(a.shotsFocus);
- assert(a.mediaClip==0);press(a,CROSS);assert(a.playing);press(a,CIRCLE);assert(a.clip==-1 && a.details && a.shotsFocus && a.mediaClip==0);
+ assert(a.mediaClip==0);press(a,DOWN);assert(a.descFocus);press(a,UP);assert(a.shotsFocus && a.mediaClip==0);press(a,CROSS);assert(a.playing);press(a,CIRCLE);assert(a.clip==-1 && a.details && a.shotsFocus && a.mediaClip==0);
  press(a,LEFT);assert(a.shot==shotCount(first)-1);press(a,RIGHT);assert(!a.shot);
  for(int k=0;k<4 && a.mediaClip>=0;k++)press(a,RIGHT);assert(a.mediaClip==-1);press(a,RIGHT);assert(a.shot==1);
  press(a,CROSS);assert(a.fullscreen);press(a,CIRCLE);assert(!a.fullscreen && a.details);press(a,UP);press(a,CIRCLE);
@@ -266,10 +266,12 @@ int main(int argc,char** argv){
   if(a.shelf<0){a.bannerGame=selectedGame(a);if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;}
   for(int i=0;i<12;++i){int id=discoveryTile(a,i);if(id>=0){a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}}
  }
- if(!strcmp(page,"media") || !strcmp(page,"gamepage") || !strcmp(page,"reader")){
+ if(!strcmp(page,"media") || !strcmp(page,"gamepage") || !strcmp(page,"reader") || !strcmp(page,"description")){
   a.discover=true;if(strcmp(page,"media"))a.slide=10;press(a,CROSS);
   if(!strcmp(page,"gamepage")){press(a,R3);for(int i=0;i<24;i++)update(a,0);}
-  if(!strcmp(page,"reader")){press(a,UP);press(a,CROSS);}
+  if(!strcmp(page,"reader") || !strcmp(page,"description")){
+   press(a,DOWN);press(a,DOWN);if(!strcmp(page,"reader"))press(a,CROSS);
+  }
   if(!strcmp(page,"media"))press(a,DOWN);
   a.bannerGame=selectedGame(a);
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;

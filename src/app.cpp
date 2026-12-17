@@ -9,6 +9,7 @@
 #include "../generated/logo.h"
 #include "catalog_select.h"
 #include "../generated/discovery.h"
+#include "../generated/ratings.h"
 #include "../generated/screens.h"
 #include "../generated/trailers.h"
 #include "../generated/movies.h"
@@ -324,7 +325,13 @@ static void input(App& a,uint32_t buttons) {
    if(!downloads && !a.detailFocus)a.detailFocus=2;
    int movies=movieCount(game),shots=gallerySize(a,game);
    if(a.shotsFocus && ((!shots && !movies) || a.showInfo))a.shotsFocus=false;
+   if(a.descFocus){
+    if(p&(UP|CIRCLE)){a.descFocus=false;a.shotsFocus=!a.showInfo && (movies || shots);}
+    else if(p&CROSS){a.reading=true;a.descriptionLine=0;}
+    return;
+   }
    if(a.shotsFocus){
+    if(p&DOWN){a.shotsFocus=false;a.descFocus=true;return;}
     if(p&(UP|CIRCLE)){a.shotsFocus=false;return;}
     if(!shots && a.mediaClip<0)a.mediaClip=0;
     if(p&(LEFT|RIGHT)){
@@ -339,14 +346,9 @@ static void input(App& a,uint32_t buttons) {
     }
     if(p&CROSS)p=SQUARE;
    }else{
-    if(a.descFocus){
-     if(p&(DOWN|CIRCLE))a.descFocus=false;
-     if(p&CROSS){a.reading=true;a.descriptionLine=0;}
-     return;
-    }
-    if(p&UP){a.descFocus=true;return;}
     if(p&LEFT){if(a.detailFocus==1)a.detailFocus=2;else if(downloads)a.detailFocus=0;return;}
     if(p&RIGHT){a.detailFocus=a.detailFocus?1:2;return;}
+    if((p&DOWN) && (a.showInfo || !(movies || shots))){a.descFocus=true;return;}
     if((p&DOWN) && !a.showInfo && (movies || shots)){
      a.shotsFocus=true;a.mediaClip=movies?0:-1;a.shot=0;return;
     }
@@ -706,7 +708,7 @@ static void page(uint32_t* pixels,const App& a) {
   if(a.videoReady)memcpy(pixels,a.screenshot,sizeof(a.screenshot));
   else{
    spinner(a,640,320,27);
-   char label[100];snprintf(label,sizeof(label),"Preparing trailer    /    %.1f MB",a.videoBytes/1048576.0);
+   char label[100];snprintf(label,sizeof(label),"Buffering trailer    /    %.1f MB",a.videoBytes/1048576.0);
    centered(0,378,WIDTH,label,WHITE);guide::row("O Cancel",645,false);
   }
   return;
@@ -800,7 +802,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.21"),131,"PS4    v0.9.21",MUTED);
+   text(1228-textWidth("PS4    v0.9.22"),131,"PS4    v0.9.22",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);
@@ -998,7 +1000,7 @@ static void page(uint32_t* pixels,const App& a) {
    footer=state==READY || state==FAILED || state==CANCELLED || state==PAUSED?
     "X Install / Retry    O Back    OPTIONS More":"O Back    OPTIONS More";
   }
-  else if(a.details)footer=a.descFocus?"X More details    O Buttons":a.shotsFocus?(a.mediaClip>=0?"X Play trailer    O Buttons":"X Enlarge    O Buttons"):"X Select    Up Description    O Back    OPTIONS More";
+  else if(a.details)footer=a.descFocus?"X More details    O Back":a.shotsFocus?(a.mediaClip>=0?"X Play trailer    Down Description    O Buttons":"X Enlarge    Down Description    O Buttons"):"X Select    Down Explore    O Back    OPTIONS More";
   else if(a.discover && a.shelf<0 && a.heroFocus==2)footer="Up/Down Featured    X View game    O Menu";
   else if(a.discover && a.shelf<0 && a.heroFocus==1)footer="X Toggle favorite    O Menu    OPTIONS More";
   else footer=a.discover && a.shelf>=0?"X View game    O Top    OPTIONS More":"X View game    O Menu    OPTIONS More";

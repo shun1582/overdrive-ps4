@@ -91,12 +91,16 @@ The catalog is separate from your Archive.org login. Use **Settings → Archive.
 | Discover | Move right to select Favorite, then right again to browse featured games with Up and Down. Cross activates the highlighted button. Down opens collections. L1 and R1 page through a collection. |
 | Browse | Move up from the first row to select Filters or change views. Square opens independent Search. R2 switches between grid and list. R3 toggles a favorite. |
 | Search | Type to see live results. Move left from the first column to browse matches, then right to edit. Cross opens a result. R2 opens the system keyboard. Circle finishes. |
-| Game details | Left and Right select actions. Cross activates them. Down scrolls the description and then enters screenshots. Cross enlarges a shot. L2 switches to information. |
-| Trailers | R2 on details opens media. Cross pauses or resumes. Left and Right seek ten seconds. Triangle restarts, Square mutes and Circle closes. |
+| Game details | Left and Right select actions. Cross activates them. Down moves to Media, then Description. Cross opens the selection. Up returns to the previous section. L2 switches to information. |
+| Trailers | Select a trailer in Media and press Cross. Cross pauses or resumes. Left and Right seek ten seconds. Triangle restarts, Square mutes and Circle closes. |
 | Downloads | Triangle pauses or resumes an in-app transfer. Square cancels or clears the selected entry. |
 | Installed | L3 refreshes the console scan. Available information depends on the console environment. |
 
 A failed screenshot is retried at alternate sizes. The gallery then skips that source and fills the gap from the same title. If no images remain, game information takes its place. Reopening the page retries the gallery. Local JPEGs and MP4s can be placed in `/data/overdrive-ps4/media/` using the title ID and a zero-based index, for example `CUSA07410-0.jpg`. Each title supports ten screenshots and three video slots.
+
+Online trailers stream directly from their source through a 512 KiB memory buffer. No trailer file is saved. The source must report its size and support byte ranges for random access.
+
+The ratings are offline snapshots. Only matched PS4 entries show scores. The build uses [PlayStation Games Info](https://www.kaggle.com/datasets/isaacmenard/playstation-games-info-2152025), [PlayStation Store data](https://www.kaggle.com/datasets/evgeny1928/playstation-games-info) and [Metacritic data](https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic). See `tools/ratings.py` for the matching rules.
 
 ## Download modes
 
