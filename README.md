@@ -6,7 +6,7 @@
   <p><a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.19-alpha">Download the alpha</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#controller-guide">Controls</a> &nbsp; · &nbsp; <a href="#build">Build from source</a></p>
 </div>
 
-![Discover with a featured game, five covers, and floating controller hints](docs/discover.png)
+![Discover with a featured game, five covers and View game selected](docs/discover.png)
 
 > [!IMPORTANT]
 > This is an independent homebrew alpha for compatible PS4 systems. The release has passed desktop checks and package validation. Testing on a physical PS4 is still pending. Back up existing app data before updating.
@@ -18,11 +18,17 @@
 - **Game pages** bring together descriptions, screenshot galleries and playable trailers where available.
 - **Downloads** keeps up to eight entries. Choose in-app transfers or send compatible jobs to PS4 Notifications.
 
+## Screenshots
+
+| Live search | Game details |
+| --- | --- |
+| ![Final Fantasy results beside the on-screen keyboard](docs/search.png) | ![God of War information with the Favorite button selected](docs/details.png) |
+
 | Downloads | Settings |
 | --- | --- |
 | ![Download progress and a selected game's cover](docs/queue.png) | ![Download mode and contextual help](docs/settings.png) |
 
-These 720p screenshots come from the desktop renderer with sample data. Artwork, storage information and media availability vary by source and console.
+These 720p screenshots show v0.9.19 in the desktop renderer with sample data. Artwork, storage information and media availability vary by source and console.
 
 ## Install
 
