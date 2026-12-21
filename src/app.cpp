@@ -699,6 +699,12 @@ static void page(uint32_t* pixels,const App& a) {
    snprintf(label,sizeof(label),"%02u:%02u    X %s    Left/Right 10s    /\\ Restart    [] %s    O Exit",
     secs/60,secs%60,a.paused?"Resume":"Pause",a.muted?"Unmute":"Mute");
    guide::row(label,645,false);
+   if(a.videoHeight){
+    snprintf(label,sizeof(label),"%u x %u",a.videoWidth,a.videoHeight);
+    int w=textWidth(label)+38;
+    rect(WIDTH-46-w,38,w,46,BG,18);
+    centered(WIDTH-46-w,45,w,label,WHITE);
+   }
    if(*a.videoMessage){rect(440,540,400,48,BG,14);centered(440,550,400,a.videoMessage,ACCENT);}
   }
   return;
@@ -742,40 +748,42 @@ static void page(uint32_t* pixels,const App& a) {
   memcpy(fb,wash,sizeof(wash));
  }
  if(a.details && !a.confirm && !a.queue && a.clip<0 && a.bannerGame>=0 && a.bannerGame==selectedGame(a)){
-  constexpr int heroHeight=460;
+  constexpr int heroHeight=355;
   for(int y=0;y<heroHeight;++y){
-   int t=y<265?0:(y-265)*256/(heroHeight-266);
-   int edge=y<100?150-y*3/2:t*t*(768-2*t)/65536;
+   int t=y<180?0:(y-180)*256/(heroHeight-181);
+   int edge=t*t*(768-2*t)/65536;
    for(int x=0;x<App::bannerW;++x){
     int shade=x<440?255-x*200/440:55;
     auto &out=fb[y*WIDTH+340+x];
-    out=blendGlass(a.banner[(y*App::bannerH/heroHeight)*App::bannerW+x],out,shade+(256-shade)*edge/256);
+    out=blendGlass(a.banner[(y+(App::bannerH-heroHeight)/2)*App::bannerW+x],out,shade+(256-shade)*edge/256);
    }
   }
  }
- // Compact masthead leaves the artwork as the main visual focus.
- for(int yy=0;yy<LOGO_H;++yy)for(int xx=0;xx<LOGO_W;++xx){uint32_t src=LOGO_PIXELS[yy*LOGO_W+xx];unsigned alpha=src>>24;int at=(yy+25)*WIDTH+xx+48;uint32_t back=fb[at],out=0xff000000u;for(int shift=0;shift<24;shift+=8)out|=((((src>>shift)&255)*alpha+((back>>shift)&255)*(255-alpha))/255)<<shift;fb[at]=out;}
- text(108,36,"Overdrive Store");
  static const char* tabs[]={"Browse","Favorites","Downloads","Installed","Settings","Discover","Search"};
- glass(302,21,488,60,30,false);
- glass(950,21,280,60,30,false);
- // Stretch along the motion axis. The highlight tightens as the spring settles.
- float speed=a.tabVelocity<0?-a.tabVelocity:a.tabVelocity;
- float travel=speed>11?1:speed/11;
- int half=(tools?28:76)+int(a.tabLift*(tools?4:6)+travel*(tools?10:23)+a.tabPulse*5);
- int rise=int(6*a.tabLift+3*a.tabPulse-3*travel);
- int h=48+2*rise;
- int left=cx-half,right=cx+half;
- int minX=tools?944:296,maxX=tools?1236:796;
- if(left<minX)left=minX;
- if(right>maxX)right=maxX;
- glass(left,51-h/2,right-left,h,h/2,true,a.tabLift,a.tabVelocity);
- for(int step=0;step<7;++step){
-  int tab=order[step],center=step<3?388+158*step:990+66*(step-3);
-  uint32_t color=section==tab?WHITE:rgb(218,221,228);
-  int left=center-(step<3?(textWidth(tabs[tab])+34)/2:12);
-  emblem(tab,left,39,color);
-  if(step<3)text(left+34,36,tabs[tab],color);
+ if(!a.details || a.queue || a.settings || a.sidebar){
+  // Compact masthead leaves the artwork as the main visual focus.
+  for(int yy=0;yy<LOGO_H;++yy)for(int xx=0;xx<LOGO_W;++xx){uint32_t src=LOGO_PIXELS[yy*LOGO_W+xx];unsigned alpha=src>>24;int at=(yy+25)*WIDTH+xx+48;uint32_t back=fb[at],out=0xff000000u;for(int shift=0;shift<24;shift+=8)out|=((((src>>shift)&255)*alpha+((back>>shift)&255)*(255-alpha))/255)<<shift;fb[at]=out;}
+  text(108,36,"Overdrive Store");
+  glass(302,21,488,60,30,false);
+  glass(950,21,280,60,30,false);
+  // Stretch along the motion axis. The highlight tightens as the spring settles.
+  float speed=a.tabVelocity<0?-a.tabVelocity:a.tabVelocity;
+  float travel=speed>11?1:speed/11;
+  int half=(tools?28:76)+int(a.tabLift*(tools?4:6)+travel*(tools?10:23)+a.tabPulse*5);
+  int rise=int(6*a.tabLift+3*a.tabPulse-3*travel);
+  int h=48+2*rise;
+  int left=cx-half,right=cx+half;
+  int minX=tools?944:296,maxX=tools?1236:796;
+  if(left<minX)left=minX;
+  if(right>maxX)right=maxX;
+  glass(left,51-h/2,right-left,h,h/2,true,a.tabLift,a.tabVelocity);
+  for(int step=0;step<7;++step){
+   int tab=order[step],center=step<3?388+158*step:990+66*(step-3);
+   uint32_t color=section==tab?WHITE:rgb(218,221,228);
+   int left=center-(step<3?(textWidth(tabs[tab])+34)/2:12);
+   emblem(tab,left,39,color);
+   if(step<3)text(left+34,36,tabs[tab],color);
+  }
  }
  char s[256];const char* footer="D-pad Move   L1/R1 Page   X Details   [] Search   /\\ Filters";
  if(a.sources.page){
@@ -802,7 +810,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.24"),131,"PS4    v0.9.24",MUTED);
+   text(1228-textWidth("PS4    v0.9.25"),131,"PS4    v0.9.25",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);

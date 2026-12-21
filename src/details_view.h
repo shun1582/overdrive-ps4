@@ -19,9 +19,9 @@ static void reader(const App& a){
 
 // Enlarge short headings with bilinear filtering of the display font.
 static void gameTitle(const char* title,int width){
- if(width>780){paragraph(80,162,780,2,title);return;}
+ if(width>780){paragraph(48,79,780,2,title);return;}
  int scale=width>585?780*256/width:340;
- int x=78;
+ int x=46;
  for(auto c=(const unsigned char*)title;*c;++c){
   int index=(*c>=32 && *c<=126?*c:63)-32;
   auto pixels=DISPLAY_BITMAP[index];
@@ -30,7 +30,7 @@ static void gameTitle(const char* title,int width){
    auto q=pixels+(v>>8)*56+(u>>8);
    int dx=u&255,dy=v&255;
    int alpha=((q[0]*(256-dx)+q[1]*dx)*(256-dy)+(q[56]*(256-dx)+q[57]*dx)*dy)>>16;
-   auto& out=fb[(158+j)*WIDTH+x+i];
+   auto& out=fb[(75+j)*WIDTH+x+i];
    if(alpha)out=blendGlass(out,WHITE,alpha);
   }
   x+=(DISPLAY_ADVANCE[index]*scale+128)/256;
@@ -69,10 +69,10 @@ static void detailsView(const App& a){
  int id=selectedGame(a),n=gallerySize(a,id);
  const Game& g=gameAt(id);
  char s[200];
- // The wide art runs behind the navigation and fades into the media shelf.
- if(a.bannerGame!=id && coverPixels(a,id))artwork(a,id,734,111,216,288);
+ // The wide art runs to the top edge and fades into the media shelf.
+ if(a.bannerGame!=id && coverPixels(a,id))artwork(a,id,740,35,216,288);
  snprintf(s,sizeof(s),"PS4    /    %s",*g.genres?g.genres:"Game");
- text(80,128,s,ACCENT,3,633);
+ text(48,45,s,ACCENT,3,633);
  int titleW=0;
  for(const unsigned char* c=(const unsigned char*)g.title;*c;++c)titleW+=DISPLAY_ADVANCE[(*c>=32 && *c<=126?*c:63)-32];
  gameTitle(g.title,titleW);
@@ -84,45 +84,48 @@ static void detailsView(const App& a){
   action=state==READY?"Install game":state==FAILED || state==CANCELLED?"Retry download":"View download";
  }
  const auto rating=ratings[id];
- int rx=80;
+ int rx=48;
  if(rating.meta){
   uint32_t color=rating.meta>=75?rgb(138,221,122):rating.meta>=50?rgb(255,205,83):rgb(255,121,117);
-  rect(rx,272,48,38,color,8);
+  rect(rx,169,48,38,color,8);
   snprintf(s,sizeof(s),"%d",rating.meta);
-  centered(rx,275,48,s,BG);
-  text(rx+60,275,"Metacritic",WHITE);
+  centered(rx,172,48,s,BG);
+  text(rx+60,172,"Metacritic",WHITE);
   rx+=201;
  }
  if(rating.stars){
-  if(rating.meta)rect(rx-18,279,1,24,MUTED);
+  if(rating.meta)rect(rx-18,176,1,24,MUTED);
   snprintf(s,sizeof(s),"%d.%02d / 5",rating.stars/100,rating.stars%100);
-  text(rx,275,s,WHITE);
-  text(rx+textWidth(s)+12,275,"PS Store",MUTED);
+  text(rx,172,s,WHITE);
+  text(rx+textWidth(s)+12,172,"PS Store",MUTED);
  }
  const char* labels[]={action,!(n+movieCount(id))?"Find trailers":a.showInfo?"Media":"Game info",a.favorites[id]?"Saved":"Favorite"};
- int left=80;
+ int left=48;
  const int order[]={0,2,1};
  for(int i:order){
   int icon=i==2?32:0;
   int w=textWidth(labels[i])+44+icon;
   bool enabled=i || *g.url;
   bool focus=enabled && !a.descFocus && !a.shotsFocus && (a.detailFocus==i || (i==2 && !*g.url && !a.detailFocus));
-  if(focus)selectedButton(a,left,382,w,53,WHITE,26);
-  else glass(left,382,w,53,26,false);
-  if(icon)favoriteHeart(a,id,left+17,396,focus?BG:WHITE);
-  centered(left+icon,394,w-icon,labels[i],focus?BG:enabled?WHITE:MUTED);
+  if(focus)selectedButton(a,left,263,w,53,WHITE,26);
+  else glass(left,263,w,53,26,false);
+  if(icon)favoriteHeart(a,id,left+17,277,focus?BG:WHITE);
+  centered(left+icon,275,w-icon,labels[i],focus?BG:enabled?WHITE:MUTED);
   left+=w+14;
  }
- glass(958,278,278,160,16,false);
- text(980,292,*g.publisher?g.publisher:"Publisher unknown",WHITE,3,1218);
- text(980,330,*g.date?g.date:"Date unavailable",MUTED,3);
+ glass(958,156,278,160,16,false);
+ text(980,170,*g.publisher?g.publisher:"Publisher unknown",WHITE,3,1218);
+ text(980,208,*g.date?g.date:"Date unavailable",MUTED,3);
  snprintf(s,sizeof(s),"%s    %s",g.id,g.region);
- text(980,362,s,MUTED,3,1218);
- if(g.size)sizeBadge(g,978,394);
+ text(980,240,s,MUTED,3,1218);
+ if(g.size)sizeBadge(g,978,272);
  int movies=movieCount(id),total=n+movies;
- // Snap by section, keeping the navigation and last media selection in place.
- int shift=a.descFocus?340:0;
- if(shift)rect(0,100,WIDTH,HEIGHT-100,BG,0);
+ // Snap by section, retaining the last media selection.
+ int shift=a.descFocus?390:115;
+ if(a.descFocus){
+  rect(0,0,WIDTH,HEIGHT,BG,0);
+  text(48,22,g.title,MUTED,3,1200);
+ }
  if(total && !a.showInfo){
   text(48,460-shift,"Media",WHITE);
   int pos=!a.shotsFocus && !a.descFocus?0:a.mediaClip>=0?a.mediaClip:movies+a.shot;
@@ -153,14 +156,24 @@ static void detailsView(const App& a){
   field(705,539-shift,"Version",g.version);field(956,539-shift,"Firmware",g.firmware);
   if(j>=0)text(48,594-shift,a.jobs[j].message,MUTED,1,1220);
  }
- if(a.descFocus){
-  text(48,323,"Description",WHITE);
-  text(242,324,g.title,MUTED,1,1210);
+ if(!a.descFocus){
+  rect(48,542,1184,125,rgb(26,29,36),21);
+  text(76,555,"Description",WHITE);
+  text(1028,555,"More details",ACCENT);
+  for(int k=-8;k<=8;k++)rect(1190+k,567+8-(k<0?-k:k),2,3,ACCENT);
+  paragraph(76,593,1124,2,*g.about?g.about:"No description available.");
+  for(int y=612;y<667;y++)for(int x=48;x<1232;x++){
+   auto& pixel=fb[y*WIDTH+x];
+   pixel=blendGlass(pixel,BG,(y-611)*256/55);
+  }
+ }else{
+  text(48,284,"Description",WHITE);
+
   int lift=int(a.hover*4);
-  rect(48-lift,374-lift,1184+2*lift,248+2*lift,WHITE,24);
+  rect(48-lift,332-lift,1184+2*lift,290+2*lift,WHITE,24);
   auto tint=rgb(24,27,33);
-  rect(50-lift,376-lift,1180+2*lift,244+2*lift,tint,22);
-  paragraph(82,396,1110,5,*g.about?g.about:"No description available.");
+  rect(50-lift,334-lift,1180+2*lift,286+2*lift,tint,22);
+  paragraph(82,361,1110,6,*g.about?g.about:"No description available.");
   for(int y=496;y<546;y++)for(int x=80;x<1200;x++){
    auto& out=fb[y*WIDTH+x];
    out=blendGlass(out,tint,(y-495)*256/50);

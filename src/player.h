@@ -91,7 +91,7 @@ static unsigned requested=0,finished=0,revision=0;
 static int wanted=-1,displayed=0,pending=1,writing=2;
 static uint32_t frames[3][WIDTH*HEIGHT];
 static bool wantPause=false,silent=false,pauseRejected=false;
-static unsigned stamp=0;
+static unsigned stamp=0,frameWidth=0,frameHeight=0;
 static int seek=0;
 static const char* warning="";
 static int16_t queue[4][2048];
@@ -252,11 +252,12 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
    bool got=frame(player,&v);
    if(got){
     auto info=v.image;
+    if(!shown){traceStage("Trailer decoded width",info.w);traceStage("Trailer decoded height",info.h);}
     if(!videoPixels(frames[writing],v.pixels,info.w,info.h,info.pitch,info.full))break;
     lock();
     if(requested==task){
      int swap=writing;writing=pending;pending=swap;
-     stamp=(unsigned)v.stamp;++revision;
+     frameWidth=info.w;frameHeight=info.h;stamp=(unsigned)v.stamp;++revision;
     }
     unlock();
     last=sceKernelGetProcessTime();shown=true;++frameCount;
@@ -298,7 +299,8 @@ static const char* play(unsigned task,int key){
  for(int i=0;i<4 && current(task);++i){
   char url[512];
   snprintf(url,sizeof(url),"https://cdn.%s.steamstatic.com/steam/apps/%s/movie%s.mp4",
-           i>=2?"akamai":"cloudflare",id,(i&1)?"480":"_max");
+           (i&1)?"akamai":"cloudflare",id,i<2?"_max":"480");
+  traceStage(i<2?"Trailer maximum quality":"Trailer 480p fallback",i);
   error=attemptPlay(task,url,false);
   if(!*error)break;
  }
@@ -335,7 +337,7 @@ static void tick(App& a){
  if(finished==requested){if(!*result)a.clip=-1;a.playing=false;a.videoReady=false;a.videoMessage=result;wanted=-1;return;}
  if(seen!=revision){
   int swap=pending;pending=displayed;displayed=swap;
-  a.movieFrame=frames[displayed];a.positionMs=stamp;seen=revision;a.videoReady=true;
+  a.movieFrame=frames[displayed];a.videoWidth=frameWidth;a.videoHeight=frameHeight;a.positionMs=stamp;seen=revision;a.videoReady=true;
  }
 }
 }

@@ -37,7 +37,7 @@ struct App {
  bool playing=false,videoReady=false,paused=false,muted=false;
  int jumpSeconds=0;unsigned positionMs=0,showControls=0;
  const uint32_t* movieFrame=nullptr;
- unsigned videoBytes=0;
+ unsigned videoBytes=0,videoWidth=0,videoHeight=0;
  const char* videoMessage="";
  unsigned slideFade=0;
  int qrIndex=0;

@@ -12,6 +12,11 @@ int main(int argc,char**){
  memset(raw,235,864*480);
  assert(videoPixels(frame,raw,854,480,864,false));
  assert(frame[640+360*1280]==0xffffffff);
+ // An enlarged edge should have a smooth transition between its endpoints.
+ unsigned char edge[]={0,255,0,255,128,128};
+ assert(videoPixels(frame,edge,2,2,2,true));
+ assert((frame[360*1280+640]&255)>=127 && (frame[360*1280+640]&255)<=129);
+ assert(videoPixels(frame,raw,854,480,864,false));
  if(argc>1){
   assert(fread(raw,1,854*720,stdin)==854*720);
   assert(videoPixels(frame,raw,854,480,854,false));
