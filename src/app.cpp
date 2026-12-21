@@ -782,7 +782,7 @@ static void page(uint32_t* pixels,const App& a) {
   sourceView(a);footer=a.sources.busy?"Checking source...":a.sources.page==1 && a.sources.first?"D-pad Choose     X Select     O Set up later":"D-pad Choose     X Select     O Back";
  }else if(a.accountMode){
   accountView(a);
-  footer=(a.accountMode==7 || a.accountMode==8)?"Up/Down Choose    X Select    O Back":a.accountMode>=5?"Left/Right Page    X Next / Done    O Back":a.accountMode==4?"X Save locally    O This launch only":a.accountMode==3?"X Sign out    O Cancel":a.accountMode==2?"X Type   [] Delete   /\\ Shift   R2 Sign in   O Cancel":"X Type   [] Delete   /\\ Shift / Symbols   R2 Next   O Cancel";
+  footer=a.accountMode==10?"O Cancel":(a.accountMode==7 || a.accountMode==8)?"Up/Down Choose    X Select    O Back":a.accountMode>=5?"Left/Right Page    X Next / Done    O Back":a.accountMode==4?"X Save locally    O This launch only":a.accountMode==3?"X Sign out    O Cancel":a.accountMode==2?"X Type   [] Delete   /\\ Shift   R2 Sign in   O Cancel":"X Type   [] Delete   /\\ Shift / Symbols   R2 Next   O Cancel";
  }else if(a.settings){
   text(48,112,a.cleanupConfirm?"Remove leftover packages?":"Settings",WHITE,2);
   if(a.cleanupConfirm){
@@ -802,7 +802,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.22"),131,"PS4    v0.9.22",MUTED);
+   text(1228-textWidth("PS4    v0.9.23"),131,"PS4    v0.9.23",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);

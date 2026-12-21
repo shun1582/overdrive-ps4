@@ -16,10 +16,11 @@ struct StreamWindow {
   unsigned copied=0;
   while(copied<count){
    if(pos<start || pos>=start+used){
-    start=pos;used=0;
-    unsigned goal=length-pos<capacity?(unsigned)(length-pos):capacity;
+    if(pos!=start+used || used==capacity){start=pos;used=0;}
+    unsigned prior=used;
+    unsigned goal=length-start<capacity?(unsigned)(length-start):capacity;
     // Return promptly on a slow link. Don't wait to fill the entire window.
-    while(used<goal && used<count-copied){
+    while(used<goal && used-prior<count-copied){
      unsigned ask=goal-used>65536?65536:goal-used;
      int got=fill(start+used,data+used,ask);
      if(got<=0 || (unsigned)got>ask)return -1;

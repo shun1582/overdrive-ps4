@@ -120,7 +120,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.22 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.23 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -197,6 +197,7 @@ struct Request {
 #include "account_save.h"
 #include "account_service.h"
 #include "player.h"
+#include "pair_service.h"
 static void download(int slot){
  lock();int game=jobs[slot].game;unlock();const Game& g=gameAt(game);char path[160],part[160];paths(game,path,sizeof(path));paths(game,part,sizeof(part),true);
  if(validFile(game,path)){lock();jobs[slot].done=g.size;unlock();status(slot,READY,"Existing file size/header checked; no checksum");return;}
@@ -792,6 +793,7 @@ void servicesTick(App& a){
    snprintf(a.accountMessage,sizeof(a.accountMessage),"Account service unavailable. Restart Overdrive.");
   }
   a.installedScanDone=true;a.scanLimited=true;snprintf(a.notice,sizeof(a.notice),"Background services unavailable");a.action=NO_ACTION;return;}
+ companion::tick(a);
  feeds::tick(a);
  static bool favoritesLoaded=false;
  if(!favoritesLoaded){
@@ -929,6 +931,7 @@ void servicesTick(App& a){
  unlock();
 }
 void servicesStop(){
+ companion::closePair();
  if(!started)return;lock();stopping=true;if(activeRequest>=0)sceHttpAbortRequest(activeRequest);if(artRequest>=0)sceHttpAbortRequest(artRequest);unlock();
  scePthreadJoin(thread,nullptr);scrubLogin();clearSecret(accountSession,sizeof(accountSession));stopInstaller();saveJobs();scePthreadMutexDestroy(&mutex);started=false;
 }

@@ -79,7 +79,7 @@ static bool keyboard(App& app){
 static int runApp() {
     mkdir("/data/overdrive-ps4", 0777);
     logfile = fopen("/data/overdrive-ps4/prototype.log", "w");
-    log("Overdrive PS4 catalog 0.9.22 starting");
+    log("Overdrive PS4 catalog 0.9.23 starting");
     int video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, nullptr);
     log("sceVideoOutOpen: %d", video);
     if (video < 0) return 1;

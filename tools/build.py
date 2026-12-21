@@ -68,6 +68,11 @@ def main():
              *(['-mno-red-zone', '-mgeneral-regs-only'] if name == 'installer_auth' else []),
              '-c', ROOT / f'src/{name}.cpp', '-o', obj])
         objects.append(obj)
+    if not diagnostic:
+        obj = BUILD / 'monocypher.o'
+        run([zig, 'cc', '--target=x86_64-freebsd.12.0', '-O2','-fPIC','-fno-stack-protector',
+             '-nostdinc','-isystem',SDK/'include','-c',ROOT/'vendor/monocypher/monocypher.c','-o',obj])
+        objects.append(obj)
     if args.entry_probe:
         obj = BUILD / 'entry_probe.o'
         run([zig, 'cc', '--target=x86_64-freebsd.12.0', '-c', ROOT / 'src/entry_probe.S', '-o', obj])
@@ -78,7 +83,7 @@ def main():
          *(['--entry=overdrive_entry_probe'] if args.entry_probe else []),
          '-L' + str(SDK / 'lib'), SDK / 'lib/crt1.o', *objects,
          '-lc', '-lkernel', '-lSceVideoOut', '-lScePad', '-lSceUserService',
-         *([] if diagnostic else ['-lSceSystemService', '-lSceHttp', '-lSceSsl', '-lSceNet', '-lSceSysmodule', '-lm']), '-o', elf])
+         *([] if diagnostic else ['-lSceSystemService', '-lSceHttp', '-lSceSsl', '-lSceNet','-lSceNetCtl', '-lSceSysmodule', '-lm']), '-o', elf])
     package = BUILD / ('entry-package' if args.entry_probe else 'diagnostic-package' if diagnostic else 'package')
     (package / 'sce_sys').mkdir(parents=True, exist_ok=True)
     fself = tools / ('create-fself-macos' if host == 'macos' else 'create-fself')
@@ -92,7 +97,7 @@ def main():
     if sfo.exists():
         sfo.unlink()  # Only this generated build output is replaced.
     run([pkgtool, 'sfo_new', sfo])
-    version = '00.04' if diagnostic else '00.47'
+    version = '00.04' if diagnostic else '00.48'
     entries = {
         'APP_TYPE': ('Integer', 4, '1'), 'APP_VER': ('Utf8', 8, version),
         'ATTRIBUTE': ('Integer', 4, '0'), 'CATEGORY': ('Utf8', 4, 'gd'),

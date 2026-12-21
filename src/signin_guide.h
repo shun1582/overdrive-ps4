@@ -2,6 +2,7 @@
 static const char* browsers[]={"Chrome or Chromium","Safari","Firefox"};
 static void guideInput(App& a,unsigned p){
  int& m=a.accountMode;
+ if(m==10){if(p&CIRCLE)m=7;return;}
  if(p&CIRCLE){
   if(m==8)m=7;
   else if(m>=5 && m<=6)m=8;
@@ -11,27 +12,40 @@ static void guideInput(App& a,unsigned p){
  }
  if(m==7 || m==8){
   int& row=m==7?a.method:a.browser;
-  int n=m==7?2:3;
+  int n=3;
   row=(row+n+((p&UP)?-1:(p&DOWN)?1:0))%n;
-  if(p&CROSS)m=m==7?(row?8:1):5;
+  if(p&CROSS)m=m==7?(row==2?10:row?8:1):5;
  }else if(p&LEFT)m=m==9?6:m==6?5:8;
  else if(p&(RIGHT|CROSS)){if(m==9)eraseFields(a);else m=m==5?6:9;}
 }
 static void guideView(const App& a){
  int m=a.accountMode;
+ if(m==10){
+  text(52,121,"Connect a computer",WHITE,2);
+  text(54,211,"1    Open Overdrive Companion on a computer on the same Wi-Fi.",WHITE);
+  text(54,260,"2    Enter this PS4 address and one-time code in the companion page.",WHITE);
+  glass(52,321,1176,174,24,false);
+  text(84,346,"PS4 ADDRESS",MUTED,3);text(84,391,*a.pairAddress?a.pairAddress:"Starting...",WHITE,2);
+  text(580,346,"ONE-TIME CODE",MUTED,3);
+  text(580,400,a.pairCode,ACCENT);
+  char label[100];snprintf(label,sizeof(label),"Expires in %d:%02d    /    Keep this screen open. Never share the code.",a.pairSeconds/60,a.pairSeconds%60);
+  text(54,542,*a.pairCode?label:"If pairing is unavailable, check Wi-Fi, go back and try again.",WHITE);
+  text(54,596,"Overdrive handles pairing. Leave Payloader Server off.",MUTED,3);
+  return;
+ }
  if(m==7 || m==8){
   bool choose=m==7;
   text(50,117,choose?"Sign in to Archive.org":"Choose your browser",WHITE,2);
   text(52,191,choose?"Choose how to connect this PS4.":"Use your own account on a private computer.",MUTED);
-  const char* names[]={"Email and password","Manual session file"};
-  const char* desc[]={"Enter your details on PS4. Overdrive saves the session, never the password.","Use a web browser and transfer a session file from your computer."};
-  for(int i=0;i<(choose?2:3);++i){
-   int y=269+i*(choose?127:87);
-   option(a,52,y,1176,choose?108:70,i==(choose?a.method:a.browser));
+  const char* names[]={"Email and password","Manual session file","Companion device"};
+  const char* desc[]={"Enter your details on PS4. Overdrive saves the session, never the password.","Use a web browser and transfer a session file from your computer.","Use your computer keyboard and a one-time code on the same network."};
+  for(int i=0;i<3;++i){
+   int y=242+i*(choose?109:87);
+   option(a,52,y,1176,choose?102:70,i==(choose?a.method:a.browser));
    text(84,y+19,choose?names[i]:browsers[i]);
    if(choose)text(84,y+58,desc[i],MUTED,3);
   }
-  text(54,573,"Keep session files private. Anyone with the file may be able to use your account.",ACCENT,3);
+  text(54,592,"Keep session files private. Anyone with the file may be able to use your account.",ACCENT,3);
   return;
  }
  int page=m==5?1:m==6?2:3;

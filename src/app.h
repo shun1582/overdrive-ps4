@@ -55,6 +55,7 @@ struct App {
  int accountMode=0,accountKey=0,accountPage=0;
  bool offerLocal=false,saveLocal=false;
  bool clearSaved=false,revealPassword=false,signedIn=false,legacy=false,busy=false,submitLogin=false,signOut=false;
+ char pairAddress[32]={},pairCode[32]={};int pairSeconds=0;
  char email[255]={},password[257]={},accountMessage[120]={};
  uint32_t screenshot[WIDTH*HEIGHT]={};
  bool snapshot=false,spaceSnapshot=false;

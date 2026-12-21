@@ -137,7 +137,7 @@ static void tests(){
  a.settingsRow=6;press(a,CROSS);assert(a.sources.page==1);
  press(a,DOWN);press(a,CROSS);assert(a.sources.page==2);press(a,CROSS);assert(a.sources.request==SRC_IMPORT);
  a.sources.request=SRC_NONE;press(a,CIRCLE);press(a,CIRCLE);
- a.settingsRow=4;press(a,CROSS);assert(a.accountMode==7);press(a,DOWN);press(a,CROSS);assert(a.accountMode==8);
+ a.settingsRow=4;press(a,CROSS);assert(a.accountMode==7);press(a,UP);press(a,CROSS);assert(a.accountMode==10);press(a,CIRCLE);press(a,UP);press(a,CROSS);assert(a.accountMode==8);
  press(a,DOWN);press(a,CROSS);assert(a.accountMode==5 && a.browser==1);
  press(a,RIGHT);assert(a.accountMode==6);press(a,RIGHT);assert(a.accountMode==9);press(a,CROSS);assert(!a.accountMode);
  a.offerLocal=true;press(a,SQUARE);assert(a.accountMode==4);press(a,CROSS);assert(a.saveLocal);

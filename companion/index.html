@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overdrive Companion · PS4</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090b0f;color:#f7f9fc;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;display:grid;align-content:center;padding:32px 6vw}
+main{width:min(970px,100%);margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center}
+header{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:600;letter-spacing:-.6px}svg{width:40px}
+h1{font-size:clamp(38px,5vw,63px);line-height:1.03;letter-spacing:-.055em;margin:42px 0 24px}p{color:#b7bfcc}b{color:white}aside{padding:28px 32px;background:#16191f;border:1px solid #30343d;border-radius:26px;box-shadow:0 22px 55px #0005}
+h2{font-size:23px;letter-spacing:-.6px;margin:0 0 16px}label{display:block;font-size:14px;font-weight:500;margin-top:15px}input,button{font:inherit;color:white;width:100%;border:1px solid #393e48;background:#0d1015;padding:13px;border-radius:12px;margin-top:7px;font-size:16px}
+input:focus{outline:2px solid #96cbff}input[name=code]{text-transform:uppercase;font-family:monospace;letter-spacing:.07em}button{margin-top:24px;cursor:pointer;font-weight:650;background:#b9deff;color:#0a1a29;border:0}button:hover{background:white}
+small{display:block;color:#9da9b8;margin-top:14px;font-size:13px}.ready section,.done form{display:none}.error{color:#ffac9b}hr{border:0;border-top:1px solid #30343d;margin:24px 0}
+@media(max-width:760px){main{display:block}aside{margin-top:24px;padding:22px}h1{margin:24px 0 14px}}
+</style>
+<body class="STATE"><main><div><header><svg viewBox="0 0 48 48" fill="white" aria-hidden="true"><circle cx="24" cy="24" r="18" stroke="white" stroke-width="8" stroke-dasharray="95 19" transform="rotate(-17 24 24)" fill="none"/><path d="M20 20L46 2 28 28A6 6 0 1 1 20 20"/></svg>Overdrive Companion</header>
+<h1>Sign in on<br>your PS4.</h1><p>On your console, open <b>Settings → Archive.org → Companion device</b>. Keep the code visible while you connect.</p>
+<hr><p>Use the same Wi-Fi on both devices. Your code expires after three minutes.</p></div>
+<aside><form method="post" autocomplete="off"><h2>Connect to Overdrive</h2><div role="alert" class="error">ERROR_TEXT</div>
+<label>PS4 address<input required name="address" maxlength="21" placeholder="192.168.1.24:9842" spellcheck="false"></label>
+<label>One-time code<input required name="code" maxlength="32" placeholder="XXXXX XXXXX XXXXX XXXXX" spellcheck="false"></label>
+<hr><label>Archive.org email<input required type="email" name="email" maxlength="254" placeholder="you@example.com"></label>
+<label>Archive.org password<input required type="password" name="password" maxlength="256" autocomplete="off"></label>
+<button>Send to PS4 →</button><small>This local helper encrypts your details for the PS4. Overdrive signs in with Archive.org and can save your session. The helper saves no password.</small></form>
+<section><h2>Check your PS4</h2><p>Sign-in details sent. Check Settings on your console for confirmation. If the code is still visible, check the address and restart the companion.</p><small>You can close this tab.</small></section></aside></main></body></html>

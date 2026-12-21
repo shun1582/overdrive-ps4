@@ -124,6 +124,8 @@ struct Remote {
  uint64_t next=0;
  bool busy=false;
  static StreamWindow window;
+ static unsigned char prefix[131072];
+ unsigned cached=0;
  Remote(const char* src,unsigned t):url(src),task(t){connection.art=true;}
  bool connect(uint64_t pos){
   connection.reset();
@@ -133,14 +135,14 @@ struct Remote {
   if(!pos){
    int type=0;size_t size=0;
    if(sceHttpGetResponseContentLength(connection.req,&type,&size)<0 || size<12 ||
-      (window.length && window.length!=size))return false;
+      (window.length && window.length!=size)){traceStage("Trailer length unavailable",type);return false;}
    window.length=size;
   }
   next=pos;return true;
  }
  int pull(uint64_t pos,unsigned char* out,unsigned len){
   for(int attempt=0;attempt<2 && current(task);++attempt){
-   if((attempt || pos!=next) && !connect(pos))continue;
+   if((attempt || pos!=next || connection.req<0) && !connect(pos))continue;
    int n=sceHttpReadData(connection.req,out,len);
    if(n>0){next+=n;lock();downloaded+=n;unlock();return n;}
    traceStage("Trailer read",n);
@@ -150,6 +152,11 @@ struct Remote {
  static int read(void* obj,unsigned char* out,uint64_t pos,uint32_t len){
   auto& r=*(Remote*)obj;
   while(__atomic_test_and_set(&r.busy,__ATOMIC_ACQUIRE))sceKernelUsleep(500);
+  if(out && pos<r.cached && len<=r.cached-pos){
+   memcpy(out,prefix+pos,len);
+   __atomic_clear(&r.busy,__ATOMIC_RELEASE);
+   return (int)len;
+  }
   int n=current(r.task)?window.read(out,pos,len,[&](uint64_t off,unsigned char* buf,unsigned size){
    return r.pull(off,buf,size);
   }):-1;
@@ -158,11 +165,14 @@ struct Remote {
  }
  bool prepare(){
   window.length=window.used=0;
-  unsigned char header[12];
-  return connect(0) && read(this,header,0,12)==12 && !memcmp(header+4,"ftyp",4);
+  if(!connect(0))return false;
+  int n=read(this,prefix,0,sizeof(prefix));
+  if(n<12 || memcmp(prefix+4,"ftyp",4)){traceStage("Trailer MP4 header",n);return false;}
+  cached=n;traceStage("Trailer prefix ready",n);return true;
  }
 };
 StreamWindow Remote::window;
+unsigned char Remote::prefix[131072];
 static const char* attemptPlay(unsigned task,const char* id,bool local){
  Remote stream(id,task);
  if(!local && !stream.prepare())return "Stream unavailable. Try another trailer.";
@@ -178,7 +188,10 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
  cfg.priority=160;cfg.buffers=3;cfg.start=true;cfg.language="eng";
  void* player=init(&cfg);if(!player)return "PS4 player initialization failed.";
  bool shown=false;
- if(source(player,local?id:"stream.mp4")>=0){
+ traceStage("Trailer adding source");
+ int added=source(player,local?id:"/stream.mp4");
+ traceStage("Trailer source result",added);
+ if(added>=0){
   port=audioOpen?audioOpen(0xff,ORBIS_AUDIO_OUT_PORT_TYPE_MAIN,0,1024,48000,ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO):-1;
   OrbisPthread soundThread;
   head=queued=0;drain=false;
@@ -186,7 +199,7 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
   uint64_t last=sceKernelGetProcessTime(),started=last;
   static int16_t pcm[2048];unsigned used=0,phase=0,frameCount=0;
   bool paused=false;
-  while(current(task) && sceKernelGetProcessTime()-last<12000000){
+  while(current(task) && sceKernelGetProcessTime()-last<(shown?12000000:6500000)){
    lock();bool requestedPause=wantPause;int delta=seek;seek=0;bool room=queued<3;unlock();
    if(requestedPause!=paused){
     if(pausePlayer && resumePlayer && (requestedPause?pausePlayer:resumePlayer)(player)>=0)paused=requestedPause;
@@ -249,7 +262,7 @@ static const char* play(unsigned task,int key){
  for(int i=0;i<4 && current(task);++i){
   char url[512];
   snprintf(url,sizeof(url),"https://cdn.%s.steamstatic.com/steam/apps/%s/movie%s.mp4",
-           (i&1)?"akamai":"cloudflare",id,i<2?"_max":"480");
+           i>=2?"akamai":"cloudflare",id,(i&1)?"480":"_max");
   error=attemptPlay(task,url,false);
   if(!*error)break;
  }
@@ -262,14 +275,22 @@ static void run(unsigned task,int key){
 }
 static void tick(App& a){
  static unsigned seen=0;
+ static uint64_t since=0;
  int target=a.playing?selectedGame(a)*3+a.clip:-1;
  if(target!=wanted){
+  since=sceKernelGetProcessTime();
   wanted=target;++requested;downloaded=0;seen=revision;a.videoReady=false;
   seek=0;wantPause=pauseRejected=false;a.paused=false;a.jumpSeconds=0;
   a.movieFrame=nullptr;a.positionMs=0;a.showControls=3500000;warning="";
 
  }
  if(target<0)return;
+ if(!a.paused && sceKernelGetProcessTime()-since>22000000 && seen==revision){
+  ++requested;wanted=-1;a.playing=a.videoReady=false;a.movieFrame=nullptr;
+  a.videoMessage="Stream timed out. Try another trailer or the QR option.";
+  return;
+ }
+ if(a.paused || seen!=revision)since=sceKernelGetProcessTime();
  if(pauseRejected){a.paused=wantPause;pauseRejected=false;}
  wantPause=a.paused;silent=a.muted;
  if(a.jumpSeconds){seek=a.jumpSeconds;a.jumpSeconds=0;warning="";}
