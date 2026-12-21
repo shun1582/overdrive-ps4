@@ -120,7 +120,7 @@ static void restoreJobs(){
 }
 static void traceStage(const char* stage,int result=0){
  FILE* f=fopen("/data/overdrive-ps4/services.log","a");
- if(f){fprintf(f,"0.9.25 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
+ if(f){fprintf(f,"0.9.26 %s [%08X]\n",stage,(unsigned)result);fclose(f);}
 }
 static bool initHttp(){
  traceStage("network initialization starting");
@@ -545,13 +545,13 @@ static void cleanupPackages(){
  installerPermissions.storage=false;
  refreshConsoleState();
 }
-static bool fetchArt(const char* url,bool banner,uint32_t* pixels,bool shot=false){
+static bool fetchArt(const char* url,bool banner,uint32_t* pixels,bool shot=false,int anchor=50){
  if(url[0]=='/' && (shot || banner)){
   FILE* file=fopen(url,"rb");if(!file)return false;
   constexpr int capBytes=12*1024*1024;
   auto bytes=(unsigned char*)malloc(capBytes);
   int len=bytes?(int)fread(bytes,1,capBytes,file):0;fclose(file);
-  bool valid=len && decodeArt(bytes,len,banner,pixels,shot);
+  bool valid=len && decodeArt(bytes,len,banner,pixels,shot,anchor);
   free(bytes);return valid;
  }
  if(!url[0] || http<0 || interrupted(-1))return false;
@@ -568,7 +568,7 @@ static bool fetchArt(const char* url,bool banner,uint32_t* pixels,bool shot=fals
   if(!n)break;
   size+=n;
  }
- bool ok=decodeArt(data,size,banner,pixels,shot);
+ bool ok=decodeArt(data,size,banner,pixels,shot,anchor);
  if(shot && !ok && size)traceStage("gallery decode bytes",size);
  free(data);return ok;
 }
@@ -577,7 +577,7 @@ static void loadCover(int game,bool banner=false,bool discover=false){
  const Game& g=gameAt(game);
  char cache[160];
  // Direct-mapped banner cache caps disk use at eight images.
- if(banner)snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/stage921-%d.bin",game%8);
+ if(banner)snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/stage926-%d.bin",game%8);
  else snprintf(cache,sizeof(cache),"/data/overdrive-ps4/covers/%s%s.argb",g.id,
   (!strcmp(g.id,"CUSA03041") || !strcmp(g.id,"CUSA08519"))?"-19":"");
  size_t bytes=banner?sizeof(bannerPixels):sizeof(coverPixels);
@@ -623,7 +623,7 @@ static void loadCover(int game,bool banner=false,bool discover=false){
     return loadStill(url,true,[&](const char* variant){
      lock();bool current=wantedBanner==game;unlock();
      return current && fetchArt(variant,true,pixels);
-    });
+    },true);
    };
    ok=storeHero(game);
    for(int i=0;!ok && i<catalogCount();++i){
@@ -635,7 +635,7 @@ static void loadCover(int game,bool banner=false,bool discover=false){
    if(!ok && current && steamArt[game]){
     char url[160];
     snprintf(url,sizeof(url),"https://cdn.cloudflare.steamstatic.com/steam/apps/%u/library_hero.jpg",steamArt[game]);
-    ok=fetchArt(url,true,pixels);
+    ok=fetchArt(url,true,pixels,false,western?100:!strcmp(g.id,"CUSA13285")?15:50);
    }
   }
   if(ok){

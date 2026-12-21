@@ -5,6 +5,13 @@
 #include <algorithm>
 #include "../generated/screens.h"
 int main(){
+ int tries=0;
+ assert(loadStill("https://image.api.playstation.com/art.jpg?w=1920&thumb=false",true,[&](const char* url){
+  ++tries;
+  assert(strstr(url,tries==1?"w=1920":"w=1280"));
+  return tries==2;
+ },true));
+ assert(tries==2);
  int mixed=0, images=0;
  for(auto& row:screens){
   std::multiset<std::string> expected,actual;

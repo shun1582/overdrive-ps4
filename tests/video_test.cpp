@@ -17,6 +17,13 @@ int main(int argc,char**){
  assert(videoPixels(frame,edge,2,2,2,true));
  assert((frame[360*1280+640]&255)>=127 && (frame[360*1280+640]&255)<=129);
  assert(videoPixels(frame,raw,854,480,864,false));
+ static unsigned char native[1296*720*3/2];
+ memset(native,81,1296*720);
+ for(int i=1296*720;i<(int)sizeof(native);i+=2){native[i]=90;native[i+1]=240;}
+ assert(videoPixels(frame,native,1280,720,1296,false));
+ for(auto pixel:frame)assert(pixel==0xffff0000);
+ assert(videoPixels(frame,native,1280,720,1296,true));
+ for(auto pixel:frame)assert(pixel==0xffee0e0e);
  if(argc>1){
   assert(fread(raw,1,854*720,stdin)==854*720);
   assert(videoPixels(frame,raw,854,480,854,false));

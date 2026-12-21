@@ -79,7 +79,7 @@ static bool keyboard(App& app){
 static int runApp() {
     mkdir("/data/overdrive-ps4", 0777);
     logfile = fopen("/data/overdrive-ps4/prototype.log", "w");
-    log("Overdrive PS4 catalog 0.9.25 starting");
+    log("Overdrive PS4 catalog 0.9.26 starting");
     int video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, nullptr);
     log("sceVideoOutOpen: %d", video);
     if (video < 0) return 1;
@@ -156,8 +156,13 @@ static int runApp() {
         if (app.exitRequested) break;
         // Keep compositing reads in ordinary memory, then stream the finished frame once.
         alignas(64) static uint32_t canvas[WIDTH*HEIGHT];
-        if(splash)renderStartup(canvas);else render(canvas, app);
-        memcpy(buffers[active],canvas,frameBytes);
+        // With no overlay the retained decoder slot is already a finished frame.
+        if(app.playing && app.videoReady && app.movieFrame && !app.paused && !app.showControls)
+            memcpy(buffers[active],app.movieFrame,frameBytes);
+        else {
+            if(splash)renderStartup(canvas);else render(canvas, app);
+            memcpy(buffers[active],canvas,frameBytes);
+        }
         rc = sceVideoOutSubmitFlip(video, active, ORBIS_VIDEO_OUT_FLIP_VSYNC, frame);
         if (rc < 0) { log("submit flip failed: %d", rc); break; }
         if (!splashHidden && frame <= 120) {

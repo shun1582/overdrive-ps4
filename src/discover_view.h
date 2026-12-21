@@ -57,7 +57,7 @@ static void discoverView(const App& a){
  };
  static_assert(sizeof(decks)/sizeof(*decks)==SLIDES,"Featured descriptions");
  // Extend the artwork under the navigation. Cache the shaded image between frames.
- constexpr int W=WIDTH,H=538;
+ constexpr int W=WIDTH,H=App::bannerH;
  static uint32_t previous[W*H],last[W*H],backdrop[W*H];
  static int displayed=-1,prepared=-2,priorRow=0,currentRow=0;
  bool loaded=a.bannerGame==id;
@@ -65,15 +65,14 @@ static void discoverView(const App& a){
  if(prepared!=image){
   prepared=image;
   for(int row=0;row<H;row++){
-   constexpr int inset=38;
-   const auto src=a.banner+((row<inset?0:row-inset)*App::bannerH/(H-inset))*App::bannerW;
+   const auto src=a.banner+row*App::bannerW;
    for(int x=0;x<W;x++){
     int fade=256;
     if(x>830)fade=256-(x-830)*95/(W-830);
     if(row<120)fade=fade*(row+26)/146;
     if(row>337)fade=fade*(H-row)/(H-337);
     if(x<610)fade=fade*(x<420?95:95+(x-420)*161/190)/256;
-    backdrop[row*W+x]=blendGlass(BG,loaded?src[(x<900?x:900+(x-900)/2)*App::bannerW/1100]:PANEL,fade);
+    backdrop[row*W+x]=blendGlass(BG,loaded?src[x]:PANEL,fade);
    }
   }
  }

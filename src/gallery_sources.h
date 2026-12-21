@@ -14,7 +14,7 @@ inline const char* gallerySource(const char* const* row,int index){
 
 // Retry the same still at other sizes. Never substitute another scene.
 template<class Fetch>
-static bool loadStill(const char* src,bool full,Fetch fetch){
+static bool loadStill(const char* src,bool full,Fetch fetch,bool banner=false){
  if(*src=='/')return fetch(src);
  char tmp[2048];
  auto attempt=[&](const char* prefix,int n,const char* suffix){
@@ -23,9 +23,11 @@ static bool loadStill(const char* src,bool full,Fetch fetch){
  };
  if(strstr(src,"image.api.playstation.com/")){
   int n=(int)strcspn(src,"?");
+  bool originalFirst=banner && !strcmp(src+n,"?w=1920&thumb=false");
+  if(banner && (originalFirst?fetch(src):attempt(src,n,"?w=1920&thumb=false")))return true;
   if(attempt(src,n,full?"?w=1280&thumb=false":"?w=384&thumb=false"))return true;
   if(attempt(src,n,"?w=960&thumb=false"))return true;
-  return fetch(src) || attempt(src,n,"");
+  return (!originalFirst && fetch(src)) || attempt(src,n,"");
  }
  if(const char* tag=strstr(src,"/t_1080p/")){
   const char* path=tag+strlen("/t_1080p/");

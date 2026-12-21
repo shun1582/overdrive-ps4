@@ -1,10 +1,10 @@
 <div align="center">
   <img src="assets/icon-overdrive.png" width="94" alt="Overdrive Store icon">
   <h1>Overdrive Store for PS4</h1>
-  <p>Browse games, search as you type, watch trailers and manage your own downloads with the PS4 controller.</p>
-  <p><strong>v0.9.19 Alpha</strong> &nbsp; · &nbsp; PS4 homebrew &nbsp; · &nbsp; GPL-3.0-or-later</p>
+  <p>Discover PS4 games, stream trailers, compare ratings and manage downloads from your own catalogs.</p>
+  <p><strong>v0.9.26 Alpha</strong> &nbsp; · &nbsp; PS4 homebrew &nbsp; · &nbsp; GPL-3.0-or-later</p>
   <p>
-    <a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.19-alpha"><img alt="Download alpha" src="https://img.shields.io/badge/Download%20alpha-0969da?style=for-the-badge"></a>
+    <a href="https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.26-alpha"><img alt="Download alpha" src="https://img.shields.io/badge/Download%20alpha-0969da?style=for-the-badge"></a>
     <a href="https://github.com/shun1582/overdrive-ps4/releases"><img alt="All releases" src="https://img.shields.io/badge/All%20releases-334155?style=for-the-badge"></a>
     <a href="#install"><img alt="Install" src="https://img.shields.io/badge/Install-334155?style=for-the-badge"></a>
     <a href="#controller-guide"><img alt="Controls" src="https://img.shields.io/badge/Controls-334155?style=for-the-badge"></a>
@@ -38,8 +38,8 @@ These 720p screenshots show v0.9.19 in the desktop renderer with sample data. Ar
 
 ## Install
 
-1. Download the **public PKG** from the [alpha release](https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.19-alpha). The source ZIP is for developers.
-2. Verify the file against the SHA-256 checksum in the release. On macOS, run `shasum -a 256 Overdrive-Store-0.9.19-public.pkg` in the download folder.
+1. Download the **public PKG** from the [alpha release](https://github.com/shun1582/overdrive-ps4/releases/tag/v0.9.26-alpha). The source ZIP is for developers.
+2. Verify the file against the SHA-256 checksum in the release. On macOS, run `shasum -a 256 Overdrive-Store-0.9.26-public.pkg` in the download folder.
 3. Install the PKG using your homebrew environment’s package installer and launch **Overdrive Store**.
 4. Follow the guided tour, or press Circle to skip. Replay it from **Settings → Feature tour**.
 5. Press **Up** from the first row to open the navigation bar, the left stick or D-pad to move, and Cross to open a section.
@@ -135,7 +135,7 @@ export ZIG=/path/to/zig
 python3 tools/build.py ps4
 ```
 
-The output is in `dist/`. Title ID is `ODPS40001`. This build is v0.9.19 (console version `00.43`). Builds with this ID share app data. Back up your data before changing builds. A build without the previous sources may omit earlier queue entries.
+The output is in `dist/`. Title ID is `ODPS40001`. This build is v0.9.26 (console version `00.51`). Builds with this ID share app data. Back up your data before changing builds. A build without the previous sources may omit earlier queue entries.
 
 ### Optional build-time configuration for developers
 

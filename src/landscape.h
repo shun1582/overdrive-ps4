@@ -2,17 +2,20 @@
 #include "app.h"
 
 // Center-crop once on the worker thread. Sample between pixels for small sources.
-static void landscape(uint32_t* out,const unsigned char* image,int w,int h){
+static void landscape(uint32_t* out,const unsigned char* image,int w,int h,int anchor=50){
     constexpr int width=App::bannerW,height=App::bannerH;
     int sw=w,sh=h;
-    if(w*height>h*width)sw=h*width/height;
+    if((int64_t)w*height>h*width)sw=h*width/height;
     else sh=w*height/width;
+    // Shift the crop window within the available overscan. Never deform
+    // the image to fit between the text and the featured list.
+    int left=(w-sw)*anchor/100;
     for(int y=0;y<height;++y){
-        int v=(h-sh)/2*256+y*(sh-1)*256/(height-1);
+        int v=(h-sh)/2*256+(int64_t)y*(sh-1)*256/(height-1);
         int y0=v/256,y1=y0+1<h?y0+1:y0;
         int fy=v%256;
         for(int x=0;x<width;++x){
-            int u=(w-sw)/2*256+x*(sw-1)*256/(width-1);
+            int u=left*256+(int64_t)x*(sw-1)*256/(width-1);
             int x0=u/256,x1=x0+1<w?x0+1:x0;
             int fx=u%256;
             int t=x>500?255:x*255/500;

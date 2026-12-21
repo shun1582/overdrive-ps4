@@ -662,11 +662,11 @@ static void centered(int x,int y,int width,const char* value,uint32_t color){
  text(x+(width-textWidth(value))/2,y,value,color,1,x+width);
 }
 static void feature(const App& a,int id,int x,int y){
- constexpr int w=App::bannerW,h=336;
+ constexpr int w=940,h=336;
  if(a.bannerGame==id){
   for(int row=0;row<h;++row){
    uint32_t* dest=fb+(y+row)*WIDTH+x;
-   const uint32_t* source=a.banner+(row+(App::bannerH-h)/2)*w;
+   const uint32_t* source=a.banner+(row+(App::bannerH-h)/2)*App::bannerW+(App::bannerW-w)/2;
    int edge=row<22 || row>=h-22?22:0;
    memcpy(dest+edge,source+edge,(w-2*edge)*sizeof(uint32_t));
    for(int i=0;i<edge;++i){
@@ -752,10 +752,10 @@ static void page(uint32_t* pixels,const App& a) {
   for(int y=0;y<heroHeight;++y){
    int t=y<180?0:(y-180)*256/(heroHeight-181);
    int edge=t*t*(768-2*t)/65536;
-   for(int x=0;x<App::bannerW;++x){
+   for(int x=0;x<WIDTH-340;++x){
     int shade=x<440?255-x*200/440:55;
     auto &out=fb[y*WIDTH+340+x];
-    out=blendGlass(a.banner[(y+(App::bannerH-heroHeight)/2)*App::bannerW+x],out,shade+(256-shade)*edge/256);
+    out=blendGlass(a.banner[(y+(App::bannerH-heroHeight)/2)*App::bannerW+x+170],out,shade+(256-shade)*edge/256);
    }
   }
  }
@@ -810,7 +810,7 @@ static void page(uint32_t* pixels,const App& a) {
     "Walk through Discover, Search and Downloads with your controller.",
     "Add a catalog from Archive.org, a web address or a local JSON file."
    };
-   text(1228-textWidth("PS4    v0.9.25"),131,"PS4    v0.9.25",MUTED);
+   text(1228-textWidth("PS4    v0.9.26"),131,"PS4    v0.9.26",MUTED);
    int setting=a.settingsRow;
    text(866,207,setting==3?"Package cleanup":names[setting],ACCENT);
    paragraph(866,258,346,7,tips[setting]);

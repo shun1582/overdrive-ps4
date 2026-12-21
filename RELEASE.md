@@ -1,10 +1,14 @@
-# Overdrive Store v0.9.19 Alpha
+# Overdrive Store v0.9.26 Alpha
 
-Move between View game and Add to favorites with the left stick, then press Cross. Search results stay separate from Browse. This release also adds fallback artwork for missing covers, including Red Dead Redemption 2.
+Discover now crops each banner once at the full width of the 720p interface. The artwork keeps its proportions all the way to the top and right edges.
+
+Trailer playback now buffers a short lead of audio, preserves complete packets and processes sound before video. Native 720p trailers skip unnecessary scaling. With controls hidden, playback also skips an extra full-screen copy.
+
+Since v0.9.19, game pages have gained a Media row, expandable descriptions and ratings where available. Browse remembers filters, and Archive.org sign-in supports a phone browser on a trusted local network.
 
 ## Install and explore
 
-Download **Overdrive-Store-0.9.19-public.pkg**, compare its SHA-256 digest with **SHA256SUMS.txt**, and install it through your homebrew package installer. Back up prior app data first. The title ID is `ODPS40001` and the console version is `00.44`.
+Download **Overdrive-Store-0.9.26-public.pkg**, compare its SHA-256 digest with **SHA256SUMS.txt**, and install it through your homebrew package installer. Back up prior app data first. The title ID is `ODPS40001` and the console version is `00.51`.
 
 Move up to reach the top bar. Move with the D-pad or left stick, select with Cross and go back with Circle. The feature tour is available again in Settings.
 

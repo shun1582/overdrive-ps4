@@ -6,7 +6,7 @@
 extern "C" unsigned char* stbi_load_from_memory(const unsigned char*,int,int*,int*,int*,int);
 extern "C" void stbi_image_free(void*);
 extern "C" int stbi_info_from_memory(const unsigned char*,int,int*,int*,int*);
-static bool decodeArt(unsigned char* data,int size,bool banner,uint32_t* pixels,bool shot=false){
+static bool decodeArt(unsigned char* data,int size,bool banner,uint32_t* pixels,bool shot=false,int anchor=50){
  constexpr int limit=12*1024*1024;
  int w=0,h=0,c=0;
  unsigned char* image=nullptr;
@@ -23,7 +23,7 @@ static bool decodeArt(unsigned char* data,int size,bool banner,uint32_t* pixels,
    auto q=image+4*((y*h/dh)*w+x*w/dw);
    pixels[((HEIGHT-dh)/2+y)*WIDTH+(WIDTH-dw)/2+x]=0xff000000u|(q[0]<<16)|(q[1]<<8)|q[2];
   }
- }else if(banner)landscape(pixels,image,w,h);
+ }else if(banner)landscape(pixels,image,w,h,anchor);
  else for(int y=0;y<COVER_H;++y)for(int x=0;x<COVER_W;++x){
   const unsigned char* src=image+4*((y*h/COVER_H)*w+x*w/COVER_W);
   pixels[y*COVER_W+x]=0xff000000u|(src[0]<<16)|(src[1]<<8)|src[2];
@@ -44,7 +44,8 @@ static bool bundled(const char* id,bool wide,uint32_t* pixels){
  constexpr int cap=4*1024*1024;
  auto data=(unsigned char*)malloc(cap);
  int n=data?(int)fread(data,1,cap,f):0;fclose(f);
- bool ok=n>0 && n<cap && decodeArt(data,n,wide,pixels);
+ int anchor=!strcmp(id,"CUSA13285")?15:!strcmp(id,"CUSA03041")?100:50;
+ bool ok=n>0 && n<cap && decodeArt(data,n,wide,pixels,false,anchor);
  free(data);return ok;
 }
 static void thumbnail(uint32_t* dst,const uint32_t* src){

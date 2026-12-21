@@ -1,6 +1,7 @@
 // Optional PS4 AVPlayer interface, loaded only on an explicit trailer request.
 #include <orbis/AudioOut.h>
 #include "video_pixels.h"
+#include "pcm_queue.h"
 #include "stream_window.h"
 namespace video {
 struct Init {
@@ -94,17 +95,15 @@ static bool wantPause=false,silent=false,pauseRejected=false;
 static unsigned stamp=0,frameWidth=0,frameHeight=0;
 static int seek=0;
 static const char* warning="";
-static int16_t queue[4][2048];
-static int head=0,queued=0,port=-1;
-static bool drain=false;
+static PcmQueue pcmQueue;
+static int port=-1;
+static bool drain=false,finishAudio=false;
 static void* audioThread(void*){
  static int16_t block[2048];
  for(;;){
-  lock();bool quit=drain,ready=queued>0 && !wantPause;
-  if(ready){
-   if(silent)memset(block,0,sizeof(block));else memcpy(block,queue[head],sizeof(block));
-   head=(head+1)%4;--queued;
-  }
+  lock();
+  bool quit=drain || (finishAudio && !pcmQueue.count);
+  bool ready=!quit && (!wantPause || finishAudio) && pcmQueue.pop(block,silent,finishAudio);
   unlock();
   if(quit)break;
   if(ready)output(port,block);else sceKernelUsleep(1000);
@@ -230,13 +229,13 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
  if(added>=0){
   port=audioOpen?audioOpen(0xff,ORBIS_AUDIO_OUT_PORT_TYPE_MAIN,0,1024,48000,ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO):-1;
   OrbisPthread soundThread;
-  head=queued=0;drain=false;
+  pcmQueue.reset();drain=finishAudio=false;
   bool threaded=port>=0 && scePthreadCreate(&soundThread,nullptr,audioThread,nullptr,"od-pcm")==0;
   uint64_t last=sceKernelGetProcessTime(),started=last;
   static int16_t pcm[2048];unsigned used=0,phase=0,frameCount=0;
-  bool paused=false;
+  bool paused=false,ended=false;
   while(current(task) && sceKernelGetProcessTime()-last<(shown?12000000:6500000)){
-   lock();bool requestedPause=wantPause;int delta=seek;seek=0;bool room=queued<3;unlock();
+   lock();bool requestedPause=wantPause;int delta=seek;seek=0;unlock();
    if(requestedPause!=paused){
     if(pausePlayer && resumePlayer && (requestedPause?pausePlayer:resumePlayer)(player)>=0)paused=requestedPause;
     else {lock();pauseRejected=true;wantPause=paused;warning="Pause unavailable";unlock();}
@@ -244,11 +243,29 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
    if(delta){
     int64_t target=delta==-999?0:(int64_t)stamp+delta*1000;
     if(jump && jump(player,(uint64_t)(target>0?target:0))>=0){
-     lock();head=queued=0;unlock();used=phase=0;last=sceKernelGetProcessTime();
+     lock();pcmQueue.reset();unlock();used=phase=0;last=sceKernelGetProcessTime();
     }else{lock();warning="Seek unavailable";unlock();}
    }
    if(paused){last=sceKernelGetProcessTime();sceKernelUsleep(5000);continue;}
    Frame v={},a={};
+   for(int packet=0;packet<6;++packet){
+    lock();bool room=pcmQueue.room();unlock();
+    if(!room || !audio(player,&a))break;
+    if(!(threaded && a.pixels && a.sound.channels==2 &&
+      a.sound.size<=65536 && (a.sound.rate==48000 || a.sound.rate==44100)))continue;
+    auto samples=(const int16_t*)a.pixels;
+    for(unsigned i=0;i<a.sound.size/4;++i){
+     phase+=48000;
+     while(phase>=a.sound.rate){
+      phase-=a.sound.rate;pcm[used++]=samples[i*2];pcm[used++]=samples[i*2+1];
+      if(used==2048){
+       lock();
+       pcmQueue.push(pcm);
+       unlock();used=0;
+      }
+     }
+    }
+   }
    bool got=frame(player,&v);
    if(got){
     auto info=v.image;
@@ -261,25 +278,20 @@ static const char* attemptPlay(unsigned task,const char* id,bool local){
     }
     unlock();
     last=sceKernelGetProcessTime();shown=true;++frameCount;
-   }else if(shown && !active(player))break;
-   if(room && audio(player,&a) && threaded && a.pixels && a.sound.channels==2 &&
-      a.sound.size<=65536 && (a.sound.rate==48000 || a.sound.rate==44100)){
-    auto samples=(const int16_t*)a.pixels;
-    for(unsigned i=0;i<a.sound.size/4;++i){
-     phase+=48000;
-     while(phase>=a.sound.rate){
-      phase-=a.sound.rate;pcm[used++]=samples[i*2];pcm[used++]=samples[i*2+1];
-      if(used==2048){
-       lock();
-       if(queued<4){memcpy(queue[(head+queued)%4],pcm,sizeof(pcm));++queued;}
-       unlock();used=0;
-      }
-     }
-    }
-   }
+   }else if(shown && !active(player)){ended=true;break;}
    if(!got)sceKernelUsleep(1000);
   }
-  if(threaded){lock();drain=true;unlock();scePthreadJoin(soundThread,nullptr);}
+  if(threaded){
+   lock();
+   if(ended && requested==task){
+    if(used && pcmQueue.count<PcmQueue::capacity){
+     memset(pcm+used,0,(2048-used)*sizeof(*pcm));pcmQueue.push(pcm);
+    }
+    finishAudio=true;
+   }else drain=true;
+   unlock();
+   scePthreadJoin(soundThread,nullptr);
+  }
   traceStage("Trailer decoded frames",(int)frameCount);
   traceStage("Trailer elapsed ms",(int)((sceKernelGetProcessTime()-started)/1000));
   if(port>=0)audioClose(port);

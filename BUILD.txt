@@ -1,4 +1,4 @@
-Overdrive Store 0.9.25
+Overdrive Store 0.9.26
 Host preview: python3 tools/build.py preview
 PS4: set OO_PS4_TOOLCHAIN to OpenOrbis 0.5.4 and ZIG to the Zig 0.13 executable, then run python3 tools/build.py ps4.
 This edition uses ordinary runtime permissions. System installer and storage operations can be denied.

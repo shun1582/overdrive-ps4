@@ -53,7 +53,7 @@ static void showcase(const App& a){
   if(a.bannerGame==selectedGame(a)){
    for(int j=0;j<300;++j)for(int k=0;k<540;++k){
     int pos=(top+j)*WIDTH+664+k;
-    uint32_t c=a.banner[(j*App::bannerH/300)*App::bannerW+165+k+(int)(45*arrive(us,0,3500000))];
+    uint32_t c=a.banner[(j*App::bannerH/300)*App::bannerW+134+k*App::bannerH/300+(int)(45*arrive(us,0,3500000))];
     fb[pos]=roundedPixel(fb[pos],c,k,j,540,300,22);
    }
   }

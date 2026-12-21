@@ -287,8 +287,8 @@ int main(int argc,char** argv){
   a.bannerGame=selectedGame(a);
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
  }
- if(!strcmp(page,"feature")){
-  a.discover=true;a.shelf=-1;a.slide=5;a.elapsed=3100000;a.bannerGame=selectedGame(a);
+ if(!strcmp(page,"feature") || !strcmp(page,"knight") || !strcmp(page,"western")){
+  a.discover=true;a.shelf=-1;a.slide=!strcmp(page,"knight")?7:!strcmp(page,"western")?1:5;a.elapsed=3100000;a.bannerGame=selectedGame(a);
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;
   for(int i=0;i<6;++i){int id=discoveryTile(a,i);a.tileIds[i]=id;a.tileReady[i]=bundled(gameAt(id).id,false,a.tiles[i]);}
  }

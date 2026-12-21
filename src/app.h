@@ -29,7 +29,7 @@ struct App {
  Tour tour;
  unsigned completedUs=0;
  int completedGame=-1;
- static constexpr int bannerW=940,bannerH=420;
+ static constexpr int bannerW=WIDTH,bannerH=538;
  uint32_t banner[bannerW*bannerH]={}; int bannerGame=-1;
  unsigned frameUs=16667;
  int syncCount=0, syncMatches=0;

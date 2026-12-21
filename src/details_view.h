@@ -141,7 +141,7 @@ static void detailsView(const App& a){
    if(a.bannerGame==id){
     for(int y=0;y<126;y++)for(int u=0;u<224;u++){
      auto &out=fb[(y+top)*WIDTH+x+u];
-     unsigned pixel=a.banner[(y*3+20)*App::bannerW+u*3+220];
+     unsigned pixel=a.banner[(y*4+17)*App::bannerW+u*4+192];
      out=roundedPixel(out,blendGlass(pixel,BG,90+y),u,y,224,126,10);
     }
    }
