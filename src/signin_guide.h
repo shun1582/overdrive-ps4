@@ -21,24 +21,33 @@ static void guideInput(App& a,unsigned p){
 static void guideView(const App& a){
  int m=a.accountMode;
  if(m==10){
-  text(52,121,"Connect a computer",WHITE,2);
-  text(54,211,"1    Open Overdrive Companion on a computer on the same Wi-Fi.",WHITE);
-  text(54,260,"2    Enter this PS4 address and one-time code in the companion page.",WHITE);
-  glass(52,321,1176,174,24,false);
-  text(84,346,"PS4 ADDRESS",MUTED,3);text(84,391,*a.pairAddress?a.pairAddress:"Starting...",WHITE,2);
-  text(580,346,"ONE-TIME CODE",MUTED,3);
-  text(580,400,a.pairCode,ACCENT);
-  char label[100];snprintf(label,sizeof(label),"Expires in %d:%02d    /    Keep this screen open. Never share the code.",a.pairSeconds/60,a.pairSeconds%60);
-  text(54,542,*a.pairCode?label:"If pairing is unavailable, check Wi-Fi, go back and try again.",WHITE);
-  text(54,596,"Overdrive handles pairing. Leave Payloader Server off.",MUTED,3);
+  text(60,124,"Connect Archive.org",WHITE,2);
+  text(62,216,"Scan the QR code with your phone",WHITE);
+  text(62,258,"Use the same trusted Wi-Fi as your PS4.",MUTED);
+  text(62,331,"OR OPEN IN YOUR BROWSER",ACCENT,3);
+  char label[120];snprintf(label,sizeof(label),"http://%s",a.pairAddress);
+  text(62,372,*a.pairCode?label:*a.pairAddress?a.pairAddress:"Starting...",WHITE);
+  text(62,431,"PAIRING CODE",ACCENT,3);
+  text(62,471,a.pairCode,WHITE);
+  snprintf(label,sizeof(label),"Expires in %d:%02d    /    Keep this screen open and the code private.",a.pairSeconds/60,a.pairSeconds%60);
+  text(62,574,*a.pairCode?label:"Check your network and reopen pairing if needed.",MUTED);
+  int side=a.pairQr[0];
+  if(*a.pairCode && side>0 && side<=41){
+   int scale=420/(side+8),size=scale*(side+8),left=974-size/2,top=346-size/2;
+   rect(left,top,size,size,0xffffffff,0);
+   for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+    int bit=y*side+x;
+    if(a.pairQr[1+bit/8]&(1<<(bit%8)))rect(left+(x+4)*scale,top+(y+4)*scale,scale,scale,0xff000000,0);
+   }
+  }
   return;
  }
  if(m==7 || m==8){
   bool choose=m==7;
   text(50,117,choose?"Sign in to Archive.org":"Choose your browser",WHITE,2);
   text(52,191,choose?"Choose how to connect this PS4.":"Use your own account on a private computer.",MUTED);
-  const char* names[]={"Email and password","Manual session file","Companion device"};
-  const char* desc[]={"Enter your details on PS4. Overdrive saves the session, never the password.","Use a web browser and transfer a session file from your computer.","Use your computer keyboard and a one-time code on the same network."};
+  const char* names[]={"Email and password","Manual session file","Phone or browser"};
+  const char* desc[]={"Enter your details on PS4. Overdrive saves the session, never the password.","Use a web browser and transfer a session file from your computer.","Scan a QR code or open the PS4 address on your phone or computer."};
   for(int i=0;i<3;++i){
    int y=242+i*(choose?109:87);
    option(a,52,y,1176,choose?102:70,i==(choose?a.method:a.browser));

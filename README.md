@@ -79,7 +79,7 @@ Use **Browse → Triangle → Availability → Downloadable** to find matching t
 
 The example uses a nonfunctional URL. Use only trusted and authorized sources. Maximum file size is 1 MiB. Use ASCII URLs with percent encoding and the default HTTPS port. Catalog addresses can contain up to 255 characters, package URLs up to 511. Supply the exact size in bytes as an integer. Version is optional and accepts digits and periods. Do not add other fields, cookies, credentials or private tokens. Cache files are local, unencrypted and shared across PS4 profiles. Validation checks structure, not server availability.
 
-The catalog is separate from your Archive.org login. Use **Settings → Archive.org → Sign in** and choose **Email and password** or **Manual session file**. The login is available only for eligible Archive.org in-app downloads. Public catalog URL requests use no account cookies.
+The catalog is separate from your Archive.org login. Use **Settings → Archive.org → Sign in** and choose **Phone or browser**, **Email and password** or **Manual session file**. The login is available only for eligible Archive.org in-app downloads. Public catalog URL requests use no account cookies.
 
 ![Source manager with sample data](docs/sources.png)
 
@@ -101,6 +101,12 @@ A failed screenshot is retried at alternate sizes. The gallery then skips that s
 Online trailers stream directly from their source through a 512 KiB memory buffer. No trailer file is saved. The source must report its size and support byte ranges for random access.
 
 The ratings are offline snapshots. Only matched PS4 entries show scores. The build uses [PlayStation Games Info](https://www.kaggle.com/datasets/isaacmenard/playstation-games-info-2152025), [PlayStation Store data](https://www.kaggle.com/datasets/evgeny1928/playstation-games-info) and [Metacritic data](https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic). See `tools/ratings.py` for the matching rules.
+
+## Phone or browser sign-in
+
+Use a trusted private network. Open Settings → Archive.org → Phone or browser. Scan the QR on your TV or enter the displayed HTTP address including port 9842 and type the code. The TV confirms the sign-in result. Circle cancels pairing. Each code expires after three minutes. The previous desktop companion is unnecessary and its UDP protocol is no longer supported.
+
+The page sends one encrypted message to the PS4. Its code is delivered over HTTP, so someone who can modify local traffic could tamper with the page. Use the controller instead on untrusted networks. Keep QR codes, screenshots of active pairing screens and passwords private.
 
 ## Download modes
 

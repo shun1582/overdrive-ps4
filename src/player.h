@@ -123,6 +123,37 @@ struct Remote {
  unsigned task;
  uint64_t next=0;
  bool busy=false;
+ // The decoder callback has a platform-owned stack. Keep all HTTP operations
+ // on one large-stack worker, including the first request and cleanup.
+ OrbisPthread io;
+ bool started=false,failed=false;
+ int state=0,answer=0;
+ unsigned char* dest=nullptr;
+ uint64_t offset=0;
+ unsigned amount=0;
+ static void* worker(void* opaque){
+  auto& r=*(Remote*)opaque;
+  for(;;){
+   int cmd=__atomic_load_n(&r.state,__ATOMIC_ACQUIRE);
+   if(cmd==3)break;
+   if(!cmd){sceKernelUsleep(500);continue;}
+   r.answer=cmd==1?(r.connect(0)?1:-1):r.pull(r.offset,r.dest,r.amount);
+   if(r.answer<=0)r.failed=true;
+   __atomic_store_n(&r.state,0,__ATOMIC_RELEASE);
+  }
+  r.connection.reset();
+  return nullptr;
+ }
+ int dispatch(int cmd,uint64_t pos=0,unsigned char* data=nullptr,unsigned n=0){
+  if(failed || !current(task))return -1;
+  offset=pos;dest=data;amount=n;
+  __atomic_store_n(&state,cmd,__ATOMIC_RELEASE);
+  while(__atomic_load_n(&state,__ATOMIC_ACQUIRE))sceKernelUsleep(250);
+  return answer;
+ }
+ ~Remote(){
+  if(started){__atomic_store_n(&state,3,__ATOMIC_RELEASE);scePthreadJoin(io,nullptr);}
+ }
  static StreamWindow window;
  static unsigned char prefix[131072];
  unsigned cached=0;
@@ -158,14 +189,19 @@ struct Remote {
    return (int)len;
   }
   int n=current(r.task)?window.read(out,pos,len,[&](uint64_t off,unsigned char* buf,unsigned size){
-   return r.pull(off,buf,size);
+   return r.dispatch(2,off,buf,size);
   }):-1;
   __atomic_clear(&r.busy,__ATOMIC_RELEASE);
   return n;
  }
  bool prepare(){
   window.length=window.used=0;
-  if(!connect(0))return false;
+  OrbisPthreadAttr attr;
+  if(scePthreadAttrInit(&attr))return false;
+  started=!scePthreadAttrSetstacksize(&attr,2*1024*1024) &&
+          !scePthreadCreate(&io,&attr,worker,this,"od-stream");
+  scePthreadAttrDestroy(&attr);
+  if(!started || dispatch(1)<0)return false;
   int n=read(this,prefix,0,sizeof(prefix));
   if(n<12 || memcmp(prefix+4,"ftyp",4)){traceStage("Trailer MP4 header",n);return false;}
   cached=n;traceStage("Trailer prefix ready",n);return true;

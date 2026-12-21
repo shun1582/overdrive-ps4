@@ -34,6 +34,8 @@ def main():
         parser.error('--entry-probe is only supported for diagnostic')
     BUILD.mkdir(exist_ok=True)
     DIST.mkdir(exist_ok=True)
+    page = (ROOT/'phone/index.html').read_text().replace('/*BUNDLE*/',(ROOT/'phone/bundle.js').read_text())
+    (BUILD/'phone.h').write_text('static constexpr char phonePage[]=R"ODHTML('+page+')ODHTML";\n')
     flags = []
     if args.sources:
         from local_catalog import configure
@@ -41,9 +43,10 @@ def main():
         flags.append('-DOVERDRIVE_LOCAL')
     if args.target == 'preview':
         binary = BUILD / 'preview'
+        run(['clang','-O2','-c','vendor/qr/qrcodegen.c','-o',BUILD/'qr-preview.o'])
         run(['clang++', *flags, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
-             'src/app.cpp', 'src/preview.cpp', 'src/image_decode.cpp', '-o', binary])
-        for page in ('library', 'actions', 'diagnostics', 'details', 'search', 'filters', 'queue', 'confirm', 'grid', 'sidebar', 'settings', 'cleanup', 'installed', 'background','discover','scroll','history','shelves','studio','account','login','password','gallery','fullscreen','trailers','feature','ftp','fallback','controls','tour1','tour2','tour3','tour4','tour8','tour16','complete','sources','manage','import','guide7','guide8','guide5','guide6','guide9'):
+             'src/app.cpp', 'src/preview.cpp', 'src/image_decode.cpp', BUILD/'qr-preview.o', '-o', binary])
+        for page in ('library', 'actions', 'diagnostics', 'details', 'search', 'filters', 'queue', 'confirm', 'grid', 'sidebar', 'settings', 'cleanup', 'installed', 'background','discover','scroll','history','shelves','studio','account','login','password','gallery','fullscreen','trailers','feature','ftp','fallback','controls','tour1','tour2','tour3','tour4','tour8','tour16','complete','sources','manage','import','guide7','guide8','guide5','guide6','guide9','guide10'):
             run([binary, DIST / f'{page}.ppm', page])
         return
     zig = Path(os.environ.get('ZIG', ROOT / 'vendor/zig/zig'))
@@ -69,6 +72,10 @@ def main():
              '-c', ROOT / f'src/{name}.cpp', '-o', obj])
         objects.append(obj)
     if not diagnostic:
+        obj = BUILD / 'qr.o'
+        run([zig,'cc','--target=x86_64-freebsd.12.0','-DNDEBUG','-fshort-wchar','-O2','-fPIC','-fno-stack-protector',
+             '-nostdinc','-isystem',SDK/'include','-c',ROOT/'vendor/qr/qrcodegen.c','-o',obj])
+        objects.append(obj)
         obj = BUILD / 'monocypher.o'
         run([zig, 'cc', '--target=x86_64-freebsd.12.0', '-O2','-fPIC','-fno-stack-protector',
              '-nostdinc','-isystem',SDK/'include','-c',ROOT/'vendor/monocypher/monocypher.c','-o',obj])
@@ -97,7 +104,7 @@ def main():
     if sfo.exists():
         sfo.unlink()  # Only this generated build output is replaced.
     run([pkgtool, 'sfo_new', sfo])
-    version = '00.04' if diagnostic else '00.48'
+    version = '00.04' if diagnostic else '00.49'
     entries = {
         'APP_TYPE': ('Integer', 4, '1'), 'APP_VER': ('Utf8', 8, version),
         'ATTRIBUTE': ('Integer', 4, '0'), 'CATEGORY': ('Utf8', 4, 'gd'),

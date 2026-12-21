@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app.h"
+#include "../vendor/qr/qrcodegen.h"
 #include "tour_save.h"
 #include "art_pixels.h"
 #include "library_snapshot.h"
@@ -250,6 +251,16 @@ int main(int argc,char** argv){
  if(!strcmp(page,"trailers")){
   a.discover=true;a.details=true;a.shelf=-1;a.bannerGame=selectedGame(a);
   if(!bundled(gameAt(a.bannerGame).id,true,a.banner))a.bannerGame=-1;press(a,R2);press(a,CIRCLE);
+ }
+ if(!strcmp(page,"guide10")){
+  strcpy(a.pairAddress,"192.168.1.24:9842");strcpy(a.pairCode,"ABCDE  23456  FGHJK  789AB");a.pairSeconds=138;
+  uint8_t tmp[220];
+  assert(qrcodegen_encodeText("http://192.168.1.24:9842/#ABCDE23456FGHJK789AB",tmp,a.pairQr,qrcodegen_Ecc_MEDIUM,1,6,qrcodegen_Mask_AUTO,true));
+  assert(qrcodegen_getSize(a.pairQr)==a.pairQr[0]);
+  for(int y=0;y<a.pairQr[0];y++)for(int x=0;x<a.pairQr[0];x++){
+   int bit=y*a.pairQr[0]+x;
+   assert(qrcodegen_getModule(a.pairQr,x,y)==bool(a.pairQr[1+bit/8]&(1<<(bit%8))));
+  }
  }
  if(!strcmp(page,"ftp") || !strcmp(page,"fallback")){a.settings=true;a.settingsRow=4;a.accountMode=!strcmp(page,"ftp")?5:4;}
  if(!strcmp(page,"controls")){

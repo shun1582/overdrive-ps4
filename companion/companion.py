@@ -36,7 +36,7 @@ class Page(BaseHTTPRequestHandler):
     def show(self,error='',sent=False):
         import html
         page = Path(__file__).with_name('index.html').read_text(encoding='utf-8')
-        data = page.replace('ERROR_TEXT',html.escape(error)).replace('STATE','done' if sent else 'ready').encode()
+        data = page.replace('<!--ERROR_TEXT-->',html.escape(error)).replace('class="ready"','class="done"' if sent else 'class="ready"').encode()
         self.send_response(200)
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
